@@ -29,3 +29,8 @@ Claude・ChatGPT・Gemini・Grok を擬人化したドット絵キャラから1�
 python3 build.py            # index.html を作る
 python3 build.py --inline   # 画像を埋め込んだ1ファイル版 dist/tomoshibi.html を作る
 ```
+
+## BGM
+
+- `assets/bgm/tomoshibi-no-yoru.mp3` …「ともしびの夜」（Sunoで作曲）。最初から流れる全体BGM
+- 曲は `src/game.html` の `TRACKS` に足す。`unlock: {char: 'claude', score: 5000}` のように書くと、そのキャラのベストスコアで解放される

@@ -72,6 +72,7 @@ h1{margin:0;font-weight:400;font-size:9cqw;color:var(--lamp);letter-spacing:.06e
     <div class="grid" id="cards"></div>
     <div class="opts">
       <button class="opt" id="ctrlOpt">操作 <b>ぷにコン</b></button>
+      <button class="opt" id="bgmOpt">BGM <b>ともしびの夜</b></button>
       <button class="opt" id="handOpt">スキルボタン <b>右</b></button>
     </div>
     <p class="foot" id="howto"></p>
@@ -87,6 +88,7 @@ h1{margin:0;font-weight:400;font-size:9cqw;color:var(--lamp);letter-spacing:.06e
     <p class="sub" id="overWho"></p>
     <p class="big" id="overScore">0</p>
     <p class="new" id="overNew" hidden>ベスト更新！</p>
+    <p class="new" id="overBgm" hidden></p>
     <dl class="stats">
       <dt>ベスト</dt><dd id="stBest">0</dd>
       <dt>集めた灯</dt><dd id="stLights">0</dd>
@@ -162,7 +164,24 @@ let skyGrad;function drawSky(lights){
 
 /* ---------- sound ---------- */
 let ac=null;
-function audio(){if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(ac&&ac.state==='suspended')ac.resume()}
+function audio(){if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(ac&&ac.state==='suspended')ac.resume();startBgm()}
+
+/* ---------- BGM (made with Suno). unlock: null = from the start, {char,score} = best score with that character ---------- */
+const TRACKS=[
+  {id:'yoru',title:'ともしびの夜',src:'assets/bgm/tomoshibi-no-yoru.mp3',unlock:null},
+];
+let bgmSel=store.get('tomoshibi-bgm','yoru');   // a track id, or 'off'
+let bgmGain=null,bgmSrc=null,bgmBusy=false;const bgmBuf={};
+const isUnlocked=t=>!t.unlock||(best[t.unlock.char]||0)>=t.unlock.score;
+const openTracks=()=>TRACKS.filter(isUnlocked);
+function curTrack(){return bgmSel==='off'?null:(openTracks().find(t=>t.id===bgmSel)||openTracks()[0]||null)}
+async function startBgm(){const t=curTrack();if(!ac||muted||!t||bgmSrc||bgmBusy)return;bgmBusy=true;
+  try{if(!bgmBuf[t.id]){const r=await fetch(t.src);const a=await r.arrayBuffer();bgmBuf[t.id]=await new Promise((ok,ng)=>ac.decodeAudioData(a,ok,ng))}
+    if(!bgmSrc&&!muted&&curTrack()===t){if(!bgmGain){bgmGain=ac.createGain();bgmGain.connect(ac.destination)}
+      bgmGain.gain.value=state==='pause'?.08:.3;const n=ac.createBufferSource();n.buffer=bgmBuf[t.id];n.loop=true;n.connect(bgmGain);n.start();bgmSrc=n}}
+  catch(e){}finally{bgmBusy=false}}
+function stopBgm(){if(bgmSrc){try{bgmSrc.stop()}catch(e){}bgmSrc=null}}
+function bgmLevel(v){if(bgmGain&&ac)bgmGain.gain.setTargetAtTime(v,ac.currentTime,.15)}
 function beep(f,d=.08,type='square',v=.05,slide=0,delay=0){if(muted||!ac)return;const t=ac.currentTime+delay;
   const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(40,f+slide),t+d);
   g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}
@@ -214,12 +233,15 @@ cv.addEventListener('pointermove',e=>{
 function endMove(e){if(e.pointerId!==movePid)return;movePid=null;joy=null;if(ctrl==='puni')target=null}
 cv.addEventListener('pointerup',endMove);cv.addEventListener('pointercancel',endMove);
 function updOpts(){
+  const t=curTrack();$('bgmOpt').innerHTML=`BGM <b>${t?t.title:'オフ'}</b>`;
   $('ctrlOpt').innerHTML=`操作 <b>${ctrl==='puni'?'ぷにコン':'タッチした場所へ'}</b>`;
   $('handOpt').innerHTML=`スキルボタン <b>${hand==='right'?'右':'左'}</b>`;
   $('skillBtn').classList.toggle('left',hand==='left');
   $('howto').innerHTML=(ctrl==='puni'?'どこでも指を置いて、左右にずらすと移動':'指でなぞった場所へ移動')+
     ' ／ 赤い虫（バグ）はよけてね<br>灯を集めるとスキルがたまる（移動しながら押せるよ）'}
 $('ctrlOpt').addEventListener('click',()=>{ctrl=ctrl==='puni'?'tap':'puni';store.set('tomoshibi-ctrl',ctrl);updOpts();audio();SFX.tap()});
+$('bgmOpt').addEventListener('click',()=>{const list=[...openTracks().map(t=>t.id),'off'];const cur=curTrack();
+  bgmSel=list[(list.indexOf(cur?cur.id:'off')+1)%list.length];store.set('tomoshibi-bgm',bgmSel);stopBgm();updOpts();audio();SFX.tap()});
 $('handOpt').addEventListener('click',()=>{hand=hand==='right'?'left':'right';store.set('tomoshibi-hand',hand);updOpts();audio();SFX.tap()});
 updOpts();
 addEventListener('keydown',e=>{
@@ -235,11 +257,11 @@ $('resumeBtn').addEventListener('click',togglePause);
 $('quitBtn').addEventListener('click',()=>{buildCards();show('select')});
 $('againBtn').addEventListener('click',()=>start(ch));
 $('backBtn').addEventListener('click',()=>{buildCards();show('select')});
-$('muteBtn').addEventListener('click',()=>{muted=!muted;store.set('tomoshibi-muted',muted);updMute();audio();SFX.tap()});
+$('muteBtn').addEventListener('click',()=>{muted=!muted;store.set('tomoshibi-muted',muted);updMute();if(muted)stopBgm();audio();SFX.tap()});
 function updMute(){$('muteBtn').textContent=muted?'×':'♪';$('muteBtn').setAttribute('aria-pressed',String(!muted))}
 updMute();
-function togglePause(){if(state==='play')show('pause');else if(state==='pause'){show('play');last=performance.now()}}
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='play')show('pause')});
+function togglePause(){if(state==='play'){show('pause');bgmLevel(.08)}else if(state==='pause'){show('play');bgmLevel(.3);last=performance.now()}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(state==='play'){show('pause');bgmLevel(.08)}if(ac)ac.suspend()}});
 
 /* ---------- skills ---------- */
 function useSkill(){if(state!=='play'||G.gauge<1)return;G.gauge=0;G.skillT=ch.dur;G.showT=ch.dur;SFX.skill();
@@ -326,7 +348,8 @@ function hitItem(it){it.dead=true;
   burst(it.x,it.y,it.type==='star'?['#ffffff','#bfe3ff']:['#ffd27a','#fff8e0'],it.type==='star'?12:7);
   pop(it.x,it.y-6,'+'+pts,it.type==='star'?'#bfe3ff':'#ffd27a');
   it.type==='star'?SFX.star():SFX.catch(G.combo)}
-function gameOver(){SFX.over();const prev=best[ch.id]||0;const isNew=G.score>prev;if(isNew){best[ch.id]=G.score;store.set('tomoshibi-best',best)}
+function gameOver(){SFX.over();const before=new Set(openTracks().map(t=>t.id));const prev=best[ch.id]||0;const isNew=G.score>prev;if(isNew){best[ch.id]=G.score;store.set('tomoshibi-best',best)}
+  const fresh=openTracks().filter(t=>!before.has(t.id));$('overBgm').hidden=!fresh.length;if(fresh.length)$('overBgm').textContent=`新しいBGM「${fresh.map(t=>t.title).join('」「')}」解放！`;updOpts();
   $('overWho').textContent=`${ch.name} のスコア`;$('overScore').textContent=G.score;$('overNew').hidden=!isNew;
   $('stBest').textContent=best[ch.id]||0;$('stLights').textContent=G.lights;$('stCombo').textContent=G.maxCombo;$('stWave').textContent=G.wave;
   show('over')}
