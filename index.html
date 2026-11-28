@@ -26,19 +26,20 @@ body{margin:0;background:var(--night);color:var(--ink);font-family:var(--font);
   -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 #wrap{position:relative;container-type:size;border-radius:6px;overflow:hidden;box-shadow:0 0 0 2px var(--edge)}
 #game{display:block;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges;touch-action:none}
-.layer{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:safe center;overflow-y:auto;gap:2.2cqh;
+.layer{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:safe center;overflow-y:auto;gap:1.7cqh;
   background:rgba(16,13,36,.82);padding:5cqw;box-sizing:border-box;text-align:center}
 h1{margin:0;font-weight:400;font-size:9cqw;color:var(--lamp);letter-spacing:.06em;text-shadow:0 .6cqw 0 #8a4a2a;text-wrap:balance}
-.sub{margin:0;font-size:4.2cqw;color:var(--dim)}
+.sub{margin:0;font-size:3.9cqw;color:var(--dim)}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:3cqw;width:100%}
 .card{background:var(--panel);border:2px solid var(--edge);border-radius:4px;color:var(--ink);font:inherit;padding:2cqw 2cqw;
   display:flex;flex-direction:column;align-items:center;gap:1cqw;cursor:pointer}
 .card:focus-visible,.btn:focus-visible,.hud:focus-visible{outline:3px solid var(--lamp);outline-offset:2px}
 .card:active{transform:translateY(2px)}
-.card canvas{width:13cqw;height:18.2cqw;image-rendering:pixelated}
+.card canvas{width:12cqw;height:16.8cqw;image-rendering:pixelated}
 .card b{font-weight:400;font-size:4.6cqw}
 .card .sk{font-size:3.6cqw;color:var(--lamp)}
 .card .ds{font-size:2.9cqw;color:var(--dim);line-height:1.35;min-height:0}
+.card .song{font-size:2.7cqw;color:var(--lamp);opacity:.85}
 .card .best{font-size:2.9cqw;color:var(--ink);opacity:.8}
 .foot{font-size:3cqw;color:var(--dim);line-height:1.5;margin:0}
 .stats{display:grid;grid-template-columns:auto auto;gap:1.5cqw 6cqw;font-size:4.6cqw;font-variant-numeric:tabular-nums}
@@ -59,8 +60,8 @@ h1{margin:0;font-weight:400;font-size:9cqw;color:var(--lamp);letter-spacing:.06e
 #skillBtn.ready span{background:#5a3b22;color:var(--lamp)}
 #skillBtn.left{right:auto;left:4cqw}
 .hud{touch-action:none}
-.opts{display:flex;gap:3cqw;flex-wrap:wrap;justify-content:center}
-.opt{font:inherit;font-size:3.4cqw;color:var(--ink);background:var(--panel);border:2px solid var(--edge);border-radius:4px;padding:1.6cqw 3cqw;cursor:pointer}
+.opts{display:flex;gap:2cqw;flex-wrap:wrap;justify-content:center}
+.opt{font:inherit;font-size:3cqw;color:var(--ink);background:var(--panel);border:2px solid var(--edge);border-radius:4px;padding:1.4cqw 2.2cqw;cursor:pointer}
 .opt b{font-weight:400;color:var(--lamp)}
 .opt:focus-visible{outline:3px solid var(--lamp);outline-offset:2px}
 @keyframes pulse{50%{box-shadow:0 0 0 1.5cqw rgba(255,210,122,.35)}}
@@ -85,7 +86,7 @@ h1{margin:0;font-weight:400;font-size:9cqw;color:var(--lamp);letter-spacing:.06e
       <button class="opt" id="handOpt">スキルボタン <b>右</b></button>
     </div>
     <p class="foot" id="howto"></p>
-    <p class="foot">絵・音・プログラム、ぜんぶClaudeの手作り</p>
+    <p class="foot">絵・効果音・プログラム：Claude ／ BGM：Suno</p>
   </section>
 
   <section class="layer" id="pause" hidden>
@@ -178,10 +179,20 @@ function audio(){if(!ac){try{ac=new (window.AudioContext||window.webkitAudioCont
 /* ---------- BGM (made with Suno) ----------
    menu: title + result screens.  play: TRACKS, chosen with the BGM button.
    unlock: null = open from the start, {char,score} = that character's best score.
-   theme: the character whose theme it is ('おまかせ' plays it while you play that character). */
-const MENU_TRACK={id:'menu',title:'ともしびの夜 B',src:'assets/bgm/tomoshibi-no-yoru-b.mp3'};
+   theme: the character whose theme it is ('おまかせ' plays it while you play that character).
+   end: where the loop turns over (seconds, measured from each song's fading tail); the next pass crossfades in before it. */
+const B='assets/bgm/';
+const MENU_TRACK={id:'menu',title:'ともしびの夜 B',src:B+'tomoshibi-no-yoru-b.mp3',end:116.2};
 const TRACKS=[
-  {id:'yoru',title:'ともしびの夜',src:'assets/bgm/tomoshibi-no-yoru.mp3',unlock:null},
+  {id:'yoru',title:'ともしびの夜',src:B+'tomoshibi-no-yoru.mp3',end:117.2,unlock:null},
+  {id:'claude-1',title:'てのひらの灯',src:B+'claude-1.mp3',end:118.0,theme:'claude',unlock:{char:'claude',score:3000}},
+  {id:'claude-2',title:'てのひらの灯 Ⅱ',src:B+'claude-2.mp3',end:116.6,theme:'claude',unlock:{char:'claude',score:8000}},
+  {id:'gpt-1',title:'最適解',src:B+'gpt-1.mp3',end:117.3,theme:'gpt',unlock:{char:'gpt',score:3000}},
+  {id:'gpt-2',title:'最適解 Ⅱ',src:B+'gpt-2.mp3',end:117.3,theme:'gpt',unlock:{char:'gpt',score:8000}},
+  {id:'gem-1',title:'ふたつ星',src:B+'gem-1.mp3',end:120.1,theme:'gem',unlock:{char:'gem',score:3000}},
+  {id:'gem-2',title:'ふたつ星 Ⅱ',src:B+'gem-2.mp3',end:116.3,theme:'gem',unlock:{char:'gem',score:8000}},
+  {id:'grok-1',title:'ノイズ・ブレイカー',src:B+'grok-1.mp3',end:114.6,theme:'grok',unlock:{char:'grok',score:3000}},
+  {id:'grok-2',title:'ノイズ・ブレイカー Ⅱ',src:B+'grok-2.mp3',end:67.5,theme:'grok',unlock:{char:'grok',score:8000}},
 ];
 let bgmSel=store.get('tomoshibi-bgm2','auto');   // 'auto', a track id, or 'off'
 let scene='menu',bgmNow=null,bgmToken=0;const bgmBuf={};
@@ -189,7 +200,7 @@ const isUnlocked=t=>!t.unlock||(best[t.unlock.char]||0)>=t.unlock.score;
 const openTracks=()=>TRACKS.filter(isUnlocked);
 function playTrack(){
   if(bgmSel==='off')return null;
-  if(bgmSel==='auto'){const th=TRACKS.find(t=>t.theme===ch.id&&isUnlocked(t));return th||TRACKS[0]}
+  if(bgmSel==='auto'){const th=TRACKS.filter(t=>t.theme===ch.id&&isUnlocked(t)).pop();return th||TRACKS[0]}
   return openTracks().find(t=>t.id===bgmSel)||TRACKS[0]}
 function bgmVol(){return state==='pause'?.08:.3}
 async function syncBgm(){if(!ac)return;
@@ -200,8 +211,14 @@ async function syncBgm(){if(!ac)return;
   try{if(!bgmBuf[t.id]){const r=await fetch(t.src);const a=await r.arrayBuffer();bgmBuf[t.id]=await new Promise((ok,ng)=>ac.decodeAudioData(a,ok,ng))}
     if(my!==bgmToken)return;
     const g=ac.createGain();g.gain.value=0;g.connect(ac.destination);
-    const n=ac.createBufferSource();n.buffer=bgmBuf[t.id];n.loop=true;n.connect(g);n.start();
-    g.gain.setTargetAtTime(bgmVol(),ac.currentTime,.25);bgmNow={id:t.id,n,g}}catch(e){}}
+    const n=looper(bgmBuf[t.id],t.end,g);g.gain.setTargetAtTime(bgmVol(),ac.currentTime,.25);bgmNow={id:t.id,n,g}}catch(e){}}
+// plays a buffer over and over; each pass fades out over XF seconds up to `end` while the next pass starts underneath
+function looper(buf,end,out){const XF=1.2,len=Math.min(end||buf.duration,buf.duration);let alive=true,next=ac.currentTime+.05,timer=0;const live=[];
+  function pass(at){const n=ac.createBufferSource(),g=ac.createGain();n.buffer=buf;n.connect(g);g.connect(out);
+    g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(1,at+.04);g.gain.setValueAtTime(1,at+len-XF);g.gain.linearRampToValueAtTime(0,at+len);
+    n.start(at);n.stop(at+len+.05);live.push(n);n.onended=()=>{const i=live.indexOf(n);if(i>=0)live.splice(i,1)}}
+  function plan(){if(!alive)return;while(next<ac.currentTime+4){pass(next);next+=len-XF}timer=setTimeout(plan,1000)}
+  plan();return {stop(){alive=false;clearTimeout(timer);live.forEach(n=>{try{n.stop()}catch(e){}})}}}
 function bgmLevel(v){if(bgmNow&&ac)bgmNow.g.gain.setTargetAtTime(v,ac.currentTime,.15)}
 function beep(f,d=.08,type='square',v=.05,slide=0,delay=0){if(muted||!ac)return;const t=ac.currentTime+delay;
   const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(40,f+slide),t+d);
@@ -233,9 +250,12 @@ const cardCanvases=[];
 function buildCards(){const box=$('cards');box.innerHTML='';cardCanvases.length=0;
   CHARS.forEach(c=>{const b=document.createElement('button');b.className='card';b.id='card-'+c.id;
     const k=document.createElement('canvas');k.width=40;k.height=56;cardCanvases.push([k,c]);
-    b.append(k);b.insertAdjacentHTML('beforeend',`<b>${c.name}</b><span class="sk">スキル「${c.skill}」</span><span class="ds">${c.desc}</span><span class="best">ベスト ${best[c.id]||0}</span>`);
+    b.append(k);b.insertAdjacentHTML('beforeend',`<b>${c.name}</b><span class="sk">スキル「${c.skill}」</span><span class="ds">${c.desc}</span><span class="best">ベスト ${best[c.id]||0}</span>${songLine(c)}`);
     b.addEventListener('click',()=>start(c));box.append(b)})}
 buildCards();
+function songLine(c){const th=TRACKS.filter(t=>t.theme===c.id);if(!th.length)return'';const open=th.filter(isUnlocked).length;
+  const nx=th.find(t=>!isUnlocked(t));
+  return `<span class="song">♪ テーマ曲 ${open}/${th.length}${nx?`（あと${nx.unlock.score-(best[c.id]||0)}点）`:'　コンプリート！'}</span>`}
 function drawCards(t){const f=1+((t*6)|0)%8;for(const [k,c] of cardCanvases){const g=k.getContext('2d');g.clearRect(0,0,40,56);
   if(SHEET.complete)g.drawImage(SHEET,f*40,c.row*56,40,56,0,0,40,56)}}
 
@@ -259,8 +279,7 @@ function updOpts(){
   $('ctrlOpt').innerHTML=`操作 <b>${ctrl==='puni'?'ぷにコン':'タッチした場所へ'}</b>`;
   $('handOpt').innerHTML=`スキルボタン <b>${hand==='right'?'右':'左'}</b>`;
   $('skillBtn').classList.toggle('left',hand==='left');
-  $('howto').innerHTML=(ctrl==='puni'?'どこでも指を置いて、左右にずらすと移動':'指でなぞった場所へ移動')+
-    ' ／ 赤い虫（バグ）はよけてね<br>灯を集めるとスキルがたまる（移動しながら押せるよ）'}
+  $('howto').innerHTML=(ctrl==='puni'?'指を置いて左右にずらすと移動':'なぞった場所へ移動')+'／赤い虫（バグ）はよける<br>灯を集めるとスキルがたまる'}
 $('ctrlOpt').addEventListener('click',()=>{ctrl=ctrl==='puni'?'tap':'puni';store.set('tomoshibi-ctrl',ctrl);updOpts();audio();SFX.tap()});
 $('bgmOpt').addEventListener('click',()=>{const list=['auto',...openTracks().map(t=>t.id),'off'];
   const i=list.indexOf(bgmSel);bgmSel=list[(i<0?0:i+1)%list.length];store.set('tomoshibi-bgm2',bgmSel);updOpts();audio();SFX.tap()});
