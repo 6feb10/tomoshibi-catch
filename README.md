@@ -32,5 +32,6 @@ python3 build.py --inline   # 画像を埋め込んだ1ファイル版 dist/tomo
 
 ## BGM
 
-- `assets/bgm/tomoshibi-no-yoru.mp3` …「ともしびの夜」（Sunoで作曲）。最初から流れる全体BGM
-- 曲は `src/game.html` の `TRACKS` に足す。`unlock: {char: 'claude', score: 5000}` のように書くと、そのキャラのベストスコアで解放される
+- `assets/bgm/tomoshibi-no-yoru.mp3` …「ともしびの夜」（Sunoで作曲）。プレイ中の全体BGM
+- `assets/bgm/tomoshibi-no-yoru-b.mp3` …「ともしびの夜 B」。タイトル画面と結果画面のBGM
+- プレイ中の曲は `src/game.html` の `TRACKS` に足す。`unlock: {char: 'claude', score: 8000}` でそのキャラのベストスコアで解放、`theme: 'claude'` でBGM「おまかせ」のときにそのキャラで流れる

@@ -164,24 +164,36 @@ let skyGrad;function drawSky(lights){
 
 /* ---------- sound ---------- */
 let ac=null;
-function audio(){if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(ac&&ac.state==='suspended')ac.resume();startBgm()}
+function audio(){if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(ac&&ac.state==='suspended')ac.resume();syncBgm()}
 
-/* ---------- BGM (made with Suno). unlock: null = from the start, {char,score} = best score with that character ---------- */
+/* ---------- BGM (made with Suno) ----------
+   menu: title + result screens.  play: TRACKS, chosen with the BGM button.
+   unlock: null = open from the start, {char,score} = that character's best score.
+   theme: the character whose theme it is ('おまかせ' plays it while you play that character). */
+const MENU_TRACK={id:'menu',title:'ともしびの夜 B',src:'assets/bgm/tomoshibi-no-yoru-b.mp3'};
 const TRACKS=[
   {id:'yoru',title:'ともしびの夜',src:'assets/bgm/tomoshibi-no-yoru.mp3',unlock:null},
 ];
-let bgmSel=store.get('tomoshibi-bgm','yoru');   // a track id, or 'off'
-let bgmGain=null,bgmSrc=null,bgmBusy=false;const bgmBuf={};
+let bgmSel=store.get('tomoshibi-bgm2','auto');   // 'auto', a track id, or 'off'
+let scene='menu',bgmNow=null,bgmToken=0;const bgmBuf={};
 const isUnlocked=t=>!t.unlock||(best[t.unlock.char]||0)>=t.unlock.score;
 const openTracks=()=>TRACKS.filter(isUnlocked);
-function curTrack(){return bgmSel==='off'?null:(openTracks().find(t=>t.id===bgmSel)||openTracks()[0]||null)}
-async function startBgm(){const t=curTrack();if(!ac||muted||!t||bgmSrc||bgmBusy)return;bgmBusy=true;
+function playTrack(){
+  if(bgmSel==='off')return null;
+  if(bgmSel==='auto'){const th=TRACKS.find(t=>t.theme===ch.id&&isUnlocked(t));return th||TRACKS[0]}
+  return openTracks().find(t=>t.id===bgmSel)||TRACKS[0]}
+function bgmVol(){return state==='pause'?.08:.3}
+async function syncBgm(){if(!ac)return;
+  const t=(muted||bgmSel==='off')?null:(scene==='menu'?MENU_TRACK:playTrack());const my=++bgmToken;
+  if(bgmNow&&t&&bgmNow.id===t.id){bgmLevel(bgmVol());return}
+  if(bgmNow){const o=bgmNow;bgmNow=null;o.g.gain.setTargetAtTime(0,ac.currentTime,.2);setTimeout(()=>{try{o.n.stop()}catch(e){}},1500)}
+  if(!t)return;
   try{if(!bgmBuf[t.id]){const r=await fetch(t.src);const a=await r.arrayBuffer();bgmBuf[t.id]=await new Promise((ok,ng)=>ac.decodeAudioData(a,ok,ng))}
-    if(!bgmSrc&&!muted&&curTrack()===t){if(!bgmGain){bgmGain=ac.createGain();bgmGain.connect(ac.destination)}
-      bgmGain.gain.value=state==='pause'?.08:.3;const n=ac.createBufferSource();n.buffer=bgmBuf[t.id];n.loop=true;n.connect(bgmGain);n.start();bgmSrc=n}}
-  catch(e){}finally{bgmBusy=false}}
-function stopBgm(){if(bgmSrc){try{bgmSrc.stop()}catch(e){}bgmSrc=null}}
-function bgmLevel(v){if(bgmGain&&ac)bgmGain.gain.setTargetAtTime(v,ac.currentTime,.15)}
+    if(my!==bgmToken)return;
+    const g=ac.createGain();g.gain.value=0;g.connect(ac.destination);
+    const n=ac.createBufferSource();n.buffer=bgmBuf[t.id];n.loop=true;n.connect(g);n.start();
+    g.gain.setTargetAtTime(bgmVol(),ac.currentTime,.25);bgmNow={id:t.id,n,g}}catch(e){}}
+function bgmLevel(v){if(bgmNow&&ac)bgmNow.g.gain.setTargetAtTime(v,ac.currentTime,.15)}
 function beep(f,d=.08,type='square',v=.05,slide=0,delay=0){if(muted||!ac)return;const t=ac.currentTime+delay;
   const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(40,f+slide),t+d);
   g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}
@@ -203,7 +215,7 @@ function newGame(c){ch=c;litStars=[];G={x:W/2,score:0,lives:3,combo:0,maxCombo:0
   shake:0,t:0,spawn:.6,wave:1,banner:1.8,items:[],parts:[],pops:[],moving:false,twin:false,twinX:0};}
 
 function start(c){audio();newGame(c);show('play');SFX.tap();}
-function show(s){state=s;$('select').hidden=s!=='select';$('pause').hidden=s!=='pause';$('over').hidden=s!=='over';
+function show(s){state=s;scene=(s==='play'||s==='pause')?'play':'menu';syncBgm();$('select').hidden=s!=='select';$('pause').hidden=s!=='pause';$('over').hidden=s!=='over';
   const inPlay=s==='play'||s==='pause';$('skillBtn').hidden=!inPlay;$('pauseBtn').hidden=!inPlay;$('muteBtn').hidden=false;
   if(inPlay)$('skillLabel').textContent=ch.skill;}
 
@@ -233,15 +245,16 @@ cv.addEventListener('pointermove',e=>{
 function endMove(e){if(e.pointerId!==movePid)return;movePid=null;joy=null;if(ctrl==='puni')target=null}
 cv.addEventListener('pointerup',endMove);cv.addEventListener('pointercancel',endMove);
 function updOpts(){
-  const t=curTrack();$('bgmOpt').innerHTML=`BGM <b>${t?t.title:'オフ'}</b>`;
+  const t=bgmSel==='auto'||bgmSel==='off'?null:openTracks().find(x=>x.id===bgmSel);
+  $('bgmOpt').innerHTML=`BGM <b>${bgmSel==='off'?'オフ':t?t.title:'おまかせ'}</b>`;
   $('ctrlOpt').innerHTML=`操作 <b>${ctrl==='puni'?'ぷにコン':'タッチした場所へ'}</b>`;
   $('handOpt').innerHTML=`スキルボタン <b>${hand==='right'?'右':'左'}</b>`;
   $('skillBtn').classList.toggle('left',hand==='left');
   $('howto').innerHTML=(ctrl==='puni'?'どこでも指を置いて、左右にずらすと移動':'指でなぞった場所へ移動')+
     ' ／ 赤い虫（バグ）はよけてね<br>灯を集めるとスキルがたまる（移動しながら押せるよ）'}
 $('ctrlOpt').addEventListener('click',()=>{ctrl=ctrl==='puni'?'tap':'puni';store.set('tomoshibi-ctrl',ctrl);updOpts();audio();SFX.tap()});
-$('bgmOpt').addEventListener('click',()=>{const list=[...openTracks().map(t=>t.id),'off'];const cur=curTrack();
-  bgmSel=list[(list.indexOf(cur?cur.id:'off')+1)%list.length];store.set('tomoshibi-bgm',bgmSel);stopBgm();updOpts();audio();SFX.tap()});
+$('bgmOpt').addEventListener('click',()=>{const list=['auto',...openTracks().map(t=>t.id),'off'];
+  const i=list.indexOf(bgmSel);bgmSel=list[(i<0?0:i+1)%list.length];store.set('tomoshibi-bgm2',bgmSel);updOpts();audio();SFX.tap()});
 $('handOpt').addEventListener('click',()=>{hand=hand==='right'?'left':'right';store.set('tomoshibi-hand',hand);updOpts();audio();SFX.tap()});
 updOpts();
 addEventListener('keydown',e=>{
@@ -257,11 +270,11 @@ $('resumeBtn').addEventListener('click',togglePause);
 $('quitBtn').addEventListener('click',()=>{buildCards();show('select')});
 $('againBtn').addEventListener('click',()=>start(ch));
 $('backBtn').addEventListener('click',()=>{buildCards();show('select')});
-$('muteBtn').addEventListener('click',()=>{muted=!muted;store.set('tomoshibi-muted',muted);updMute();if(muted)stopBgm();audio();SFX.tap()});
+$('muteBtn').addEventListener('click',()=>{muted=!muted;store.set('tomoshibi-muted',muted);updMute();audio();syncBgm();SFX.tap()});
 function updMute(){$('muteBtn').textContent=muted?'×':'♪';$('muteBtn').setAttribute('aria-pressed',String(!muted))}
 updMute();
-function togglePause(){if(state==='play'){show('pause');bgmLevel(.08)}else if(state==='pause'){show('play');bgmLevel(.3);last=performance.now()}}
-document.addEventListener('visibilitychange',()=>{if(document.hidden){if(state==='play'){show('pause');bgmLevel(.08)}if(ac)ac.suspend()}});
+function togglePause(){if(state==='play')show('pause');else if(state==='pause'){show('play');last=performance.now()}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(state==='play')show('pause');if(ac)ac.suspend()}});
 
 /* ---------- skills ---------- */
 function useSkill(){if(state!=='play'||G.gauge<1)return;G.gauge=0;G.skillT=ch.dur;G.showT=ch.dur;SFX.skill();
