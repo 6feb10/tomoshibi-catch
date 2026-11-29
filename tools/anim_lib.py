@@ -226,9 +226,9 @@ def otaku(f=0,neutral=False):
                ([(28,28),(31,30),(28,34),(22,34+up),(22,31+up),(27,30)],(20,31+up,24,35+up)))
     c.shade(); c.outline()
     for x,y in [(12,5),(13,4),(14,4),(24,3),(25,3),(26,4),(6,14),(6,15),(33,14),(33,15),(20,0)]: c.px(x,y,'L')
-    for x,y in [(7,22),(8,27),(32,22),(31,27),(15,32),(25,32)]: c.px(x,y,'h')          # curl shadows
+    for x,y in [(7,22),(8,27),(32,22),(31,27)]: c.px(x,y,'h')          # curl shadows
     c.grid(18,29,["AaA",".a."])                                           # hoodie strings
-    c.px(18,31,'R'); c.px(20,32,'R'); c.px(22,31,'R')
+    c.grid(16,37,["C.C...C.C",".C.....C.","..CCCCC..",".CCOCOCC.","..C.C.C.."])   # a little orange crab on the sweatshirt
     # big round glasses, eyes visible through the lenses
     for gx in (11,22):
         c.ell((gx,13,gx+7,20),'G'); c.ell((gx+1,14,gx+6,19),'Q')
@@ -245,4 +245,4 @@ def otaku(f=0,neutral=False):
         for (x,y) in ([(10,20),(9,22)] if t<2 else [(10,21),(9,24)]): c.px(x,y,'T')
         for (x,y) in ([(30,20),(31,22)] if t<2 else [(30,21),(31,24)]): c.px(x,y,'T')
     return c.render({**BASE,'H':'c43a2e','h':'8a2420','L':'ee7a5e','A':'8f86b8','A2':'857cae','a':'6a6290','K':'3a3550','k':'2a2640',
-                     'Z':'e8e4f0','z':'b8b2c8','G':'3a3050','Q':'f7e3d6','R':'f2c24e','T':'7fd3ff','E':'3a2418','e':'7a4a30'})
+                     'Z':'e8e4f0','z':'b8b2c8','G':'3a3050','Q':'f7e3d6','C':'f08a5d','T':'7fd3ff','E':'3a2418','e':'7a4a30'})
