@@ -247,7 +247,7 @@ function buildCards(){const box=$('cards');box.innerHTML='';cardCanvases.length=
 buildCards();
 function songLine(c){const th=TRACKS.filter(t=>t.theme===c.id);if(!th.length)return'';const open=th.filter(isUnlocked).length;
   const nx=th.find(t=>!isUnlocked(t));
-  return `<span class="song">♪ テーマ曲 ${open}/${th.length}${nx?`（あと${nx.unlock.score-(best[c.id]||0)}点）`:'　コンプリート！'}</span>`}
+  return `<span class="song">${nx?`♪ テーマ曲 ${open}/${th.length}（あと${nx.unlock.score-(best[c.id]||0)}点）`:'♪ テーマ曲コンプリート！'}</span>`}
 function drawCards(t){const f=1+((t*6)|0)%8;for(const [k,c] of cardCanvases){const g=k.getContext('2d');g.clearRect(0,0,40,56);
   if(SHEET.complete)g.drawImage(SHEET,f*40,c.row*56,40,56,0,0,40,56)}}
 
