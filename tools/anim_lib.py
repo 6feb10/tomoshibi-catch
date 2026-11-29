@@ -172,3 +172,34 @@ def grok(f=0):
     c.grid(18,22,["MMMMM",".mmM.","..m.."] if f%4<2 else ["M...M",".MMM."])
     return c.render({**BASE,'H':'d9dde3','h':'a3a9b3','L':'ffffff','A':'2b2b33','A2':'303039','a':'1c1c22','R':'f2f2f2','Y':'c9c9cf',
                      'K':'3a3a42','k':'26262c','Z':'f2f2f2','z':'b9b9c0','E':'6a1020','e':'e0455a','l':'ff9aa6'})
+def mochi(f=0,neutral=False):
+    # Mochi (from Muse): white cloud-puff hair, cream tunic and pleated skirt, a little star of light at the chest
+    c=C()
+    for b in [(6,3,34,30),(7,1,19,13),(14,0,26,10),(21,1,33,13),(3,8,14,20),(26,8,37,20),(3,15,12,27),(28,15,37,27)]:
+        c.ell(b,'H')
+    body(c)
+    c.poly([(12,37),(28,37),(30,45),(10,45)],'A')
+    face(c)
+    for b in [(9,4,18,14),(15,3,25,12),(22,4,31,14)]: c.ell(b,'H')   # puffy bangs
+    c.ell((7,10,13,24),'H'); c.ell((27,10,33,24),'H')
+    if neutral: arms(c)
+    else:
+        up=0 if f%4<2 else 2
+        la=[(13,27),(9,28),(5,21-up),(8,19-up),(11,23),(14,26)]
+        arms(c,(la,(3,15-up,8,20-up)),([(W-x,y) for x,y in la],(32,15-up,37,20-up)))
+    c.shade(); c.outline()
+    # soft grey seams so the hair reads as separate puffs
+    for box,a0,a1 in [((7,1,19,13),20,150),((14,0,26,10),10,170),((21,1,33,13),30,160),((3,8,14,20),300,80),((26,8,37,20),100,240),
+                      ((9,4,18,14),30,150),((15,3,25,12),20,160),((22,4,31,14),30,150)]:
+        m=c._m(lambda d:d.arc(box,a0,a1,fill=1))
+        c.L[m&(c.L=='H')]='h'
+    for x,y in [(13,4),(14,4),(15,3),(20,2),(21,2),(26,5),(27,5),(5,12),(6,11),(30,11),(31,12),(11,7),(18,6),(25,7)]: c.px(x,y,'L')
+    for x in (15,20,25): c.line([(x,40),(x,44)],'a')
+    c.line([(12,37),(28,37)],'a')
+    for x,y in [(17,28),(23,28),(18,29),(22,29)]: c.px(x,y,'Y')
+    c.grid(18,30,["..Y..",".YWY.","..Y.."])
+    if neutral or f!=3: eyes(c)
+    else: eyes(c,blink=True)
+    blush(c); c.grid(18,21,["M...M",".MMM."])
+    return c.render({**BASE,'H':'f6f6fa','h':'c8c8da','L':'ffffff','A':'f1e8d6','A2':'eae0cb','a':'d0c1a3','Z':'5a3a22','z':'3d2616',
+                     'Y':'f2c24e','E':'4a2414','e':'b8642e','l':'eba06a'})

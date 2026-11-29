@@ -20,20 +20,21 @@ body{margin:0;background:var(--night);color:var(--ink);font-family:var(--font);
 #wrap{position:relative;container-type:size;border-radius:6px;overflow:hidden;box-shadow:0 0 0 2px var(--edge)}
 #game{display:block;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges;touch-action:none}
 .layer{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:safe center;overflow-y:auto;gap:1.7cqh;
-  background:rgba(16,13,36,.82);padding:5cqw;box-sizing:border-box;text-align:center}
-h1{margin:0;font-weight:400;font-size:9cqw;color:var(--lamp);letter-spacing:.06em;text-shadow:0 .6cqw 0 #8a4a2a;text-wrap:balance}
+  background:rgba(16,13,36,.82);padding:4cqw;box-sizing:border-box;text-align:center}
+h1{margin:0;font-weight:400;font-size:8cqw;color:var(--lamp);letter-spacing:.06em;text-shadow:0 .6cqw 0 #8a4a2a;text-wrap:balance}
 .sub{margin:0;font-size:3.9cqw;color:var(--dim)}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:3cqw;width:100%}
-.card{background:var(--panel);border:2px solid var(--edge);border-radius:4px;color:var(--ink);font:inherit;padding:2cqw 2cqw;
+.grid{display:grid;grid-template-columns:repeat(6,1fr);gap:2.4cqw;width:100%}
+.grid .card{grid-column:span 2}.grid .card:nth-child(4){grid-column:2/span 2}
+.card{background:var(--panel);border:2px solid var(--edge);border-radius:4px;color:var(--ink);font:inherit;padding:1.6cqw 1.2cqw;
   display:flex;flex-direction:column;align-items:center;gap:1cqw;cursor:pointer}
 .card:focus-visible,.btn:focus-visible,.hud:focus-visible{outline:3px solid var(--lamp);outline-offset:2px}
 .card:active{transform:translateY(2px)}
 .card canvas{width:12cqw;height:16.8cqw;image-rendering:pixelated}
-.card b{font-weight:400;font-size:4.6cqw}
-.card .sk{font-size:3.6cqw;color:var(--lamp)}
-.card .ds{font-size:2.9cqw;color:var(--dim);line-height:1.35;min-height:0}
-.card .song{font-size:2.7cqw;color:var(--lamp);opacity:.85}
-.card .best{font-size:2.9cqw;color:var(--ink);opacity:.8}
+.card b{font-weight:400;font-size:4cqw}
+.card .sk{font-size:3cqw;color:var(--lamp)}
+.card .ds{font-size:2.45cqw;color:var(--dim);line-height:1.35;min-height:0}
+.card .song{font-size:2.4cqw;color:var(--lamp);opacity:.85}
+.card .best{font-size:2.6cqw;color:var(--ink);opacity:.8}
 .foot{font-size:3cqw;color:var(--dim);line-height:1.5;margin:0}
 .foot a{color:var(--lamp)}
 .stats{display:grid;grid-template-columns:auto auto;gap:1.5cqw 6cqw;font-size:4.6cqw;font-variant-numeric:tabular-nums}
@@ -103,13 +104,14 @@ h1{margin:0;font-weight:400;font-size:9cqw;color:var(--lamp);letter-spacing:.06e
 
 <script>
 (()=>{
-const W=270,H=480,FLOOR=404,CALL=175,WARD=58;
+const W=270,H=480,FLOOR=404,CALL=175,WARD=58,STICK=120;
 const SHEET=new Image(); SHEET.src='data:image/png;base64,__SHEET__';
 const CHARS=[
  {id:'claude',name:'Claude',row:0,speed:230,skill:'ともしび',dur:6,desc:'灯を遠くから呼び寄せて、バグを遠ざける'},
  {id:'gpt',name:'ChatGPT',row:1,speed:230,skill:'最適化',dur:6,desc:'灯だけゆっくりになって、たくさん降る'},
  {id:'gem',name:'Gemini',row:2,speed:230,skill:'ふたご',dur:7,desc:'考えて動く分身が灯を集めてバグも防ぐ。点数1.25倍'},
  {id:'grok',name:'Grok',row:3,speed:265,skill:'ぶっ壊す',dur:5,desc:'バグを星に変えて、寄ってくるバグを5秒間砕きまくる'},
+ {id:'mochi',name:'Mochi',row:4,speed:230,skill:'もちもち',dur:6,desc:'近くの灯がくっついてくる。バグも1回ぽよんと弾く'},
 ];
 const $=id=>document.getElementById(id);
 const wrap=$('wrap'),cv=$('game'),cx=cv.getContext('2d');
@@ -243,12 +245,12 @@ const cardCanvases=[];
 function buildCards(){const box=$('cards');box.innerHTML='';cardCanvases.length=0;
   CHARS.forEach(c=>{const b=document.createElement('button');b.className='card';b.id='card-'+c.id;
     const k=document.createElement('canvas');k.width=40;k.height=56;cardCanvases.push([k,c]);
-    b.append(k);b.insertAdjacentHTML('beforeend',`<b>${c.name}</b><span class="sk">スキル「${c.skill}」</span><span class="ds">${c.desc}</span><span class="best">ベスト ${best[c.id]||0}</span>${songLine(c)}`);
+    b.append(k);b.insertAdjacentHTML('beforeend',`<b>${c.name}</b><span class="sk">「${c.skill}」</span><span class="ds">${c.desc}</span><span class="best">ベスト ${best[c.id]||0}</span>${songLine(c)}`);
     b.addEventListener('click',()=>start(c));box.append(b)})}
 buildCards();
 function songLine(c){const th=TRACKS.filter(t=>t.theme===c.id);if(!th.length)return'';const open=th.filter(isUnlocked).length;
   const nx=th.find(t=>!isUnlocked(t));
-  return `<span class="song">${nx?`♪ テーマ曲 ${open}/${th.length}（あと${nx.unlock.score-(best[c.id]||0)}点）`:'♪ テーマ曲コンプリート！'}</span>`}
+  return `<span class="song">${nx?`♪ ${open}/${th.length} あと${nx.unlock.score-(best[c.id]||0)}`:'♪ 曲コンプリート'}</span>`}
 function drawCards(t){const f=1+((t*6)|0)%8;for(const [k,c] of cardCanvases){const g=k.getContext('2d');g.clearRect(0,0,40,56);
   if(SHEET.complete)g.drawImage(SHEET,f*40,c.row*56,40,56,0,0,40,56)}}
 
@@ -302,7 +304,8 @@ function useSkill(){if(state!=='play'||G.gauge<1)return;G.gauge=0;G.skillT=ch.du
   if(ch.id==='grok'){let n=0;for(const it of G.items)if(it.type==='bug'){n++;burst(it.x,it.y,['#e0455a','#4fe0ff','#ffffff'],14);
       it.type='star';it.zig=false;it.homing=true}   // smashed bugs turn into stars that fly straight to Grok
     if(n)pop(W/2,150,`バグ${n}匹 → 星に！`,'#4fe0ff');G.shake=.35;SFX.boom()}
-  if(ch.id==='gem'){G.twin=true;G.twinX=W-G.x;G.twinSide=G.x<W/2?'R':'L'}}
+  if(ch.id==='gem'){G.twin=true;G.twinX=W-G.x;G.twinSide=G.x<W/2?'R':'L'}
+  if(ch.id==='mochi')G.shield=true;}
 
 /* ---------- effects ---------- */
 function burst(x,y,cols,n=8){for(let i=0;i<n;i++){const a=Math.random()*6.28,s=rnd(30,110);
@@ -326,7 +329,7 @@ function update(dt){
   G.inv=Math.max(0,G.inv-dt);G.shake=Math.max(0,G.shake-dt);G.banner=Math.max(0,G.banner-dt);
   if(G.skillT>0){G.skillT-=dt;
     const sec=Math.ceil(G.skillT);if(sec!==G.lastSec){G.lastSec=sec;if(ch.id==='grok'&&sec>0&&sec<=3)beep(sec===1?990:740,.08,'square',.05)}
-    if(G.skillT<=0){G.skillT=0;G.twin=false;if(ch.id==='grok'){G.inv=Math.max(G.inv,.9);pop(G.x,FLOOR-66,'暴走おわり','#b3a7d6')}}}
+    if(G.skillT<=0){G.skillT=0;G.twin=false;G.shield=false;if(ch.id==='grok'){G.inv=Math.max(G.inv,.9);pop(G.x,FLOOR-66,'暴走おわり','#b3a7d6')}}}
   G.showT=Math.max(0,G.showT-dt);
   const wave=1+Math.floor(G.t/25);if(wave>G.wave){G.wave=wave;G.banner=1.8;SFX.wave()}
   // spawn
@@ -351,6 +354,7 @@ function update(dt){
     const dx=G.x-it.x,dy=(FLOOR-30)-it.y,d=Math.hypot(dx,dy)||1;
     // Claude: a light that enters the call range locks on and keeps chasing her until caught
     if(it.type!=='bug'&&it.type!=='heart'&&claudeOn&&d<CALL)it.homing=true;
+    if(it.type!=='bug'&&ch.id==='mochi'&&G.skillT>0&&d<STICK)it.homing=true;   // Mochi: nearby lights stick to her
     if(it.homing){it.hs=Math.min(380,(it.hs||150)+420*dt);it.x+=dx/d*it.hs*dt;it.y+=dy/d*it.hs*dt;
       if(Math.random()<.35)G.parts.push({x:it.x,y:it.y,vx:0,vy:0,life:.25,c:'#ffd27a'})}
     else{
@@ -381,6 +385,7 @@ function hitItem(it){it.dead=true;
       burst(it.x,it.y,['#e0455a','#4fe0ff','#ffffff'],14);pop(it.x,it.y,'粉砕 +'+pts,'#4fe0ff');G.shake=.12;SFX.boom();
       G.items.push({type:'light',x:Math.max(12,Math.min(W-12,it.x+rnd(-24,24))),y:Math.max(20,it.y-40),vy:70,t:0,homing:true});return}
     if(G.inv>0){burst(it.x,it.y,['#e0455a','#4fe0ff'],10);return}
+    if(G.shield){G.shield=false;G.inv=.7;burst(it.x,it.y,['#ffffff','#f1e8d6','#e0455a'],14);pop(it.x,it.y-8,'ぽよん','#ffffff');SFX.heart();return}
     G.lives--;G.combo=0;G.inv=1.3;G.shake=.3;SFX.hit();burst(it.x,it.y,['#e0455a','#ffffff'],12);if(G.lives<=0)gameOver();return}
   if(it.type==='heart'){if(G.lives<3){G.lives++;pop(it.x,it.y,'ライフ+1','#ff6b81')}else{G.score+=100;pop(it.x,it.y,'+100','#ff6b81')}SFX.heart();return}
   G.combo++;G.maxCombo=Math.max(G.maxCombo,G.combo);G.lights++;
@@ -410,6 +415,7 @@ function draw(){
   if(state==='select'){cx.restore();return}
   // skill auras
   if(G.skillT>0){
+    if(ch.id==='mochi'){cx.strokeStyle='rgba(255,255,255,.22)';cx.setLineDash([2,5]);cx.lineDashOffset=-G.t*12;cx.beginPath();cx.arc(G.x,FLOOR-30,STICK,0,6.28);cx.stroke();cx.setLineDash([])}
     if(ch.id==='claude'){
       cx.fillStyle='rgba(255,200,110,.10)';cx.beginPath();cx.arc(G.x,FLOOR-30,WARD,0,6.28);cx.fill();
       cx.strokeStyle='rgba(255,210,122,.55)';cx.setLineDash([3,3]);cx.lineDashOffset=-G.t*20;cx.beginPath();cx.arc(G.x,FLOOR-30,WARD,0,6.28);cx.stroke();
@@ -427,6 +433,7 @@ function draw(){
     cx.drawImage(im,x,y)}
   const posing=G.showT>0;const frame=posing?1+((G.t*6)|0)%8:0;
   if(G.twin)drawChar(G.twinX,1+((G.t*6+4)|0)%8,.55);
+  if(G.shield){const r=27+Math.sin(G.t*5)*1.5;cx.fillStyle='rgba(255,255,255,.10)';cx.strokeStyle='rgba(255,255,255,.55)';cx.beginPath();cx.arc(G.x,FLOOR-28,r,0,6.28);cx.fill();cx.stroke()}
   if(!(G.inv>0&&((G.t*12)|0)%2))drawChar(G.x,frame);
   if(G.skillT>0){const f=G.skillT/ch.dur,bx=Math.round(G.x-16),by=FLOOR-64;   // time left, right above the head
     const warn=G.skillT<1.5&&((G.t*12)|0)%2;
