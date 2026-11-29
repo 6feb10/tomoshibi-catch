@@ -3,6 +3,8 @@
 夜空から降ってくる灯（ともしび）を集めて、町を明るくするスマホ向けミニゲーム。
 Claude・ChatGPT・Gemini・Grok を擬人化したドット絵キャラから1人選んで遊ぶ。
 
+**遊ぶ → https://akari-to-asobi.github.io/akari-catch/**
+
 絵・効果音・プログラムは、すべてClaudeがコードで作ったもの（画像生成は使っていない）。BGMはSunoで作曲。
 
 ## 遊び方
