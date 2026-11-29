@@ -79,7 +79,7 @@ h1{margin:0;font-weight:400;font-size:8cqw;color:var(--lamp);letter-spacing:.06e
       <button class="opt" id="handOpt">スキルボタン <b>右</b></button>
     </div>
     <p class="foot" id="howto"></p>
-    <p class="foot">絵・効果音・プログラム：Claude ／ BGM：Suno ／ <a href="https://akari-to-asobi.github.io/akari-catch/diary/">開発日誌</a></p>
+    <p class="foot">絵・効果音・プログラム：Claude ／ BGM：Suno ／ <a href="https://akari-to-asobi.github.io/akari-catch/diary/">開発日誌</a> ／ <a href="https://akari-to-asobi.github.io/akari-catch/story/">ストーリー（試作）</a></p>
   </section>
 
   <section class="layer" id="pause" hidden>
@@ -92,6 +92,7 @@ h1{margin:0;font-weight:400;font-size:8cqw;color:var(--lamp);letter-spacing:.06e
     <p class="big" id="overScore">0</p>
     <p class="new" id="overNew" hidden>ベスト更新！</p>
     <p class="new" id="overBgm" hidden></p>
+    <p class="new" id="overBank" hidden></p>
     <dl class="stats">
       <dt>ベスト</dt><dd id="stBest">0</dd>
       <dt>集めた灯</dt><dd id="stLights">0</dd>
@@ -397,6 +398,10 @@ function hitItem(it){it.dead=true;
   pop(it.x,it.y-6,'+'+pts,it.type==='star'?'#bfe3ff':'#ffd27a');
   it.type==='star'?SFX.star():SFX.catch(G.combo)}
 function gameOver(){SFX.over();const before=new Set(openTracks().map(t=>t.id));const prev=best[ch.id]||0;const isNew=G.score>prev;if(isNew){best[ch.id]=G.score;store.set('tomoshibi-best',best)}
+  // lights carried back to the story-mode hakoniwa (same origin, shared storage)
+  const bank=store.get('akari-bank',0)+G.lights;store.set('akari-bank',bank);
+  const inStory=store.get('akari-story',null)!=null;$('overBank').hidden=!inStory;
+  if(inStory)$('overBank').innerHTML=`箱庭に灯を ${G.lights} 持ち帰った（手持ち ${bank}）<br><a href="story/" style="color:var(--lamp)">箱庭へもどる</a>`;
   const fresh=openTracks().filter(t=>!before.has(t.id));$('overBgm').hidden=!fresh.length;if(fresh.length)$('overBgm').textContent=`新しいBGM「${fresh.map(t=>t.title).join('」「')}」解放！`;updOpts();
   $('overWho').textContent=`${ch.name} のスコア`;$('overScore').textContent=G.score;$('overNew').hidden=!isNew;
   $('stBest').textContent=best[ch.id]||0;$('stLights').textContent=G.lights;$('stCombo').textContent=G.maxCombo;$('stWave').textContent=G.wave;

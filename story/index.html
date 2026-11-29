@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>灯と遊び ストーリーモード（試作）</title>
+<meta name="description" content="乗っ取られた箱庭アプリを、AIたちと取り戻すストーリーモードの試作。序章と箱庭マップが遊べます。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap">
+<style>
+/* Layout: one portrait screen (9:16), canvas draws the scene/map; DOM layers carry text, choices and panels */
+:root{
+  --night:#120f26; --panel:#211c42; --edge:#4b4182; --ink:#fff4e6; --dim:#b3a7d6;
+  --lamp:#ffd27a; --rose:#ff8fa3; --glitch:#ff4d6d;
+  --font:"DotGothic16","Hiragino Kaku Gothic ProN","Noto Sans JP",monospace;
+  color-scheme:dark;
+}
+html{box-sizing:border-box;height:100%;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);background:var(--night)}
+*,*::before,*::after{box-sizing:inherit}
+[hidden]{display:none!important}
+body{margin:0;height:100%;background:var(--night);color:var(--ink);font-family:var(--font);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:10px;
+  display:flex;align-items:center;justify-content:center;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#wrap{position:relative;container-type:size;border-radius:6px;overflow:hidden;box-shadow:0 0 0 2px var(--edge)}
+#cv{display:block;width:100%;height:100%;image-rendering:pixelated;touch-action:manipulation}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--lamp);outline-offset:2px}
+.layer{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3cqh;padding:6cqw;text-align:center;background:rgba(14,11,32,.78)}
+h1{margin:0;font-weight:400;font-size:8.6cqw;line-height:1.3;color:var(--lamp);text-shadow:0 .6cqw 0 #7a4027}
+.sub{margin:0;color:var(--dim);font-size:3.8cqw;line-height:1.6}
+.btn{font-size:4.6cqw;background:var(--lamp);color:var(--night);border:0;border-radius:4px;padding:2.4cqw 6cqw;box-shadow:0 1cqw 0 #9a5b2c;min-width:46cqw}
+.btn.alt{background:var(--panel);color:var(--ink);box-shadow:0 1cqw 0 var(--edge)}
+.btn:disabled{opacity:.45}
+.links{font-size:3.2cqw;color:var(--dim)} .links a{color:var(--lamp)}
+/* dialogue box */
+#box{position:absolute;left:3cqw;right:3cqw;bottom:3cqw;min-height:30cqh;background:rgba(20,16,44,.94);border:2px solid var(--edge);border-radius:6px;padding:7cqw 4cqw 4cqw;display:flex;flex-direction:column;gap:2cqw}
+#name{position:absolute;top:-4.4cqw;left:4cqw;background:var(--panel);border:2px solid var(--edge);border-radius:4px;padding:.6cqw 3cqw;font-size:3.8cqw}
+#text{font-size:4.3cqw;line-height:1.7;white-space:pre-wrap;min-height:20cqh;text-align:left}
+#next{align-self:flex-end;font-size:3.4cqw;color:var(--dim);animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:0}}
+#choices{display:flex;flex-direction:column;gap:2cqw}
+#choices button{background:var(--panel);border:2px solid var(--lamp);border-radius:4px;padding:2.2cqw 3cqw;font-size:4cqw;text-align:left}
+/* map HUD and node panel */
+#hud{position:absolute;top:2cqw;left:2cqw;right:2cqw;display:flex;justify-content:space-between;align-items:center;pointer-events:none}
+#bank{background:rgba(20,16,44,.85);border:2px solid var(--edge);border-radius:4px;padding:1cqw 2.6cqw;font-size:3.8cqw;font-variant-numeric:tabular-nums}
+#menuBtn{pointer-events:auto;background:rgba(20,16,44,.85);border:2px solid var(--edge);border-radius:4px;padding:1cqw 2.6cqw;font-size:3.6cqw}
+#panel{position:absolute;left:3cqw;right:3cqw;bottom:3cqw;background:rgba(20,16,44,.96);border:2px solid var(--edge);border-radius:6px;padding:4cqw;display:flex;flex-direction:column;gap:2.4cqw}
+#panel h2{margin:0;font-weight:400;font-size:5cqw;color:var(--lamp)}
+#panel p{margin:0;font-size:3.7cqw;line-height:1.6;color:var(--ink)}
+#panel .cost{color:var(--dim)}
+#panel .row{display:flex;gap:2cqw;flex-wrap:wrap}
+#panel .row .btn{min-width:0;flex:1;font-size:3.8cqw;padding:2cqw 2cqw}
+#toast{position:absolute;top:14cqw;left:50%;transform:translateX(-50%);background:var(--panel);border:2px solid var(--lamp);border-radius:4px;padding:1.6cqw 3cqw;font-size:3.6cqw;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){#next{animation:none}}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="cv" width="270" height="480" aria-label="ゲーム画面"></canvas>
+
+  <div id="hud" hidden><span id="bank">灯 0</span><button id="menuBtn">メニュー</button></div>
+  <div id="toast" hidden></div>
+
+  <section id="panel" hidden>
+    <h2 id="pName"></h2>
+    <p id="pDesc"></p>
+    <p class="cost" id="pCost"></p>
+    <div class="row"><button class="btn" id="pLight">灯をともす</button><button class="btn alt" id="pCatch">灯を集めにいく</button></div>
+    <button class="btn alt" id="pClose" style="min-width:0">とじる</button>
+  </section>
+
+  <section id="box" hidden>
+    <span id="name" hidden></span>
+    <div id="text"></div>
+    <div id="choices"></div>
+    <span id="next">▼</span>
+  </section>
+
+  <section class="layer" id="title">
+    <h1>灯と遊び<br>ストーリーモード</h1>
+    <p class="sub">試作版：序章と箱庭マップが遊べます<br>（名前・中身はすべて仮）</p>
+    <button class="btn" id="startBtn">はじめから</button>
+    <button class="btn alt" id="contBtn" hidden>つづきから</button>
+    <p class="links"><a href="../">ともしびキャッチ</a> ／ <a href="../diary/">開発日誌</a></p>
+    <p class="sub" style="font-size:3cqw">登場するAIは実在のサービスの擬人化で、各社とは関係ありません</p>
+  </section>
+
+  <section class="layer" id="menu" hidden>
+    <h1>メニュー</h1>
+    <button class="btn" id="mResume">マップへもどる</button>
+    <button class="btn alt" id="mSound">音：オン</button>
+    <button class="btn alt" id="mTitle">タイトルへ</button>
+    <button class="btn alt" id="mReset">さいしょから（記録を消す）</button>
+    <p class="sub" id="mConfirm" hidden>もう一度押すと記録が消えます</p>
+  </section>
+</div>
+
+<script>
+(()=>{
+const W=270,H=480;
+const $=id=>document.getElementById(id);
+const wrap=$('wrap'),cv=$('cv'),cx=cv.getContext('2d');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function fit(){const cs=getComputedStyle(document.body);
+  const aw=document.body.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);
+  const ah=document.body.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);
+  const w=Math.max(220,Math.min(aw,ah*9/16));wrap.style.width=w+'px';wrap.style.height=(w*16/9)+'px'}
+addEventListener('resize',fit);fit();
+
+/* ---------- storage (shared with ともしびキャッチ on the same site) ---------- */
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},
+             set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const fresh=()=>({phase:'prologue',lit:{gate:true},spent:0,party:['claude'],seen:{}});
+let S=store.get('akari-story',null);
+const save=()=>store.set('akari-story',S);
+const bank=()=>Math.max(0,store.get('akari-bank',0)-(S?S.spent:0));
+let muted=store.get('akari-story-muted',false);
+
+/* ---------- sprites ---------- */
+const SHEET=new Image();SHEET.src='../assets/sprites.png';
+const ROW={claude:0,gpt:1,gem:2,grok:3,mochi:4,otaku:5};
+function sprite(who,frame,x,y,scale=1,alpha=1){if(!SHEET.complete||!(who in ROW))return;cx.globalAlpha=alpha;
+  cx.drawImage(SHEET,frame*40,ROW[who]*56,40,56,Math.round(x),Math.round(y),40*scale,56*scale);cx.globalAlpha=1}
+
+/* ---------- sound: talking blips + a few effects ---------- */
+let ac=null;
+function audio(){if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(ac&&ac.state==='suspended')ac.resume()}
+function beep(f,d=.05,type='square',v=.035){if(muted||!ac)return;const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();
+  o.type=type;o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}
+const VOICE={ // one blip every `every` characters
+  otaku:{f:()=>640+Math.random()*120,type:'square',every:1,d:.035},
+  claude:{f:()=>420+Math.random()*30,type:'triangle',every:2,d:.06,v:.05},
+  agent:{f:()=>140+Math.random()*90,type:'sawtooth',every:2,d:.05,glitch:true},
+  you:{f:()=>330,type:'square',every:2,d:.03,v:.02},
+};
+const SFX={open:()=>[0,4,7,12].forEach((n,i)=>setTimeout(()=>beep(523*2**(n/12),.12,'triangle',.06),i*90)),
+  wrong:()=>{beep(200,.18,'sawtooth',.05);setTimeout(()=>beep(150,.22,'sawtooth',.05),120)},
+  light:()=>[0,7,12,16].forEach((n,i)=>setTimeout(()=>beep(440*2**(n/12),.18,'triangle',.06),i*110)),
+  tap:()=>beep(880,.04,'square',.03)};
+
+/* ---------- scenes (background art) ---------- */
+let scene='room',stage={left:null,right:null,speaker:null},t0=performance.now();
+const stars=Array.from({length:70},(_,i)=>({x:(i*97)%W,y:(i*53)%330,p:i%7}));
+function sky(top,bot){const g=cx.createLinearGradient(0,0,0,H);g.addColorStop(0,top);g.addColorStop(1,bot);cx.fillStyle=g;cx.fillRect(0,0,W,H)}
+function drawStars(alpha=1){const t=performance.now()/500;cx.fillStyle='#fff3d6';
+  for(const s of stars){if(Math.sin(t+s.p)>-.5){cx.globalAlpha=alpha;cx.fillRect(s.x,s.y,1,1)}}cx.globalAlpha=1}
+function bgRoom(){sky('#0d0a1e','#1d1638');drawStars(.5);
+  // a dark room lit by a phone screen
+  cx.fillStyle='#16112c';cx.fillRect(0,300,W,180);cx.fillStyle='#231b44';cx.fillRect(0,300,W,2);
+  const pulse=.5+.5*Math.sin(performance.now()/300);
+  cx.fillStyle=`rgba(150,190,255,${.12+.08*pulse})`;cx.beginPath();cx.arc(135,250,60,0,6.28);cx.fill();
+  cx.fillStyle='#0a0814';cx.fillRect(117,214,36,64);cx.fillStyle='#9fc4ff';cx.fillRect(120,218,30,54);
+  cx.fillStyle='#3a5a9a';for(let i=0;i<4;i++)cx.fillRect(123,224+i*11,i%2?18:24,4)}
+function bgGate(open){sky('#0b0918','#1a1430');drawStars(.6);
+  cx.fillStyle='#14102a';cx.fillRect(0,330,W,150);
+  const cxm=135;cx.fillStyle='#2a2150';cx.fillRect(cxm-62,170,14,160);cx.fillRect(cxm+48,170,14,160);cx.fillRect(cxm-70,160,140,16);
+  cx.fillStyle=open?'#ffd27a':'#3a2f66';cx.fillRect(cxm-48,176,96,154);
+  if(!open){cx.fillStyle='#ff4d6d';for(let i=0;i<5;i++){const y=190+((performance.now()/40+i*37)%130);cx.globalAlpha=.35;cx.fillRect(cxm-48,y,96,2)}cx.globalAlpha=1}
+  else{cx.fillStyle='rgba(255,210,122,.25)';cx.beginPath();cx.arc(cxm,250,90,0,6.28);cx.fill()}}
+function bgTown(lit){sky(lit?'#2a2350':'#0c0a18',lit?'#6b5590':'#16122a');drawStars(lit?1:.3);
+  let x=-4;const r=[34,22,46,28,40,30,24,38];let i=0;
+  while(x<W){const w=22+(r[i%8]%18),h=r[i%8]+30;cx.fillStyle=lit?'#2a2148':'#120f22';cx.fillRect(x,360-h,w,h);
+    for(let yy=360-h+6;yy<354;yy+=8)for(let xx=x+4;xx<x+w-4;xx+=6){cx.fillStyle=lit?'#ffcf73':'#1d1834';cx.fillRect(xx,yy,3,3)}x+=w+2;i++}
+  cx.fillStyle=lit?'#463a66':'#100d1e';cx.fillRect(0,360,W,120)}
+function drawStage(){
+  if(scene==='room')bgRoom();else if(scene==='gate')bgGate(false);else if(scene==='gateOpen')bgGate(true);
+  else if(scene==='town')bgTown(false);else if(scene==='townLit')bgTown(true);
+  const f=((performance.now()/170)|0)%8;
+  for(const side of ['left','right']){const who=stage[side];if(!who)continue;
+    const x=side==='left'?18:W-18-80,y=170,dim=stage.speaker&&stage.speaker!==who?.55:1;
+    if(who==='agent'){drawAgent(x+40,y+60);continue}
+    const crying=who==='otaku'&&stage.face==='cry';
+    sprite(who,crying?1+f%4:0,x,y,2,dim)}}
+function drawAgent(x,y){const t=performance.now()/200;
+  cx.fillStyle='rgba(255,77,109,.16)';cx.beginPath();cx.arc(x,y,34+Math.sin(t)*3,0,6.28);cx.fill();
+  cx.fillStyle='#ffe2ea';cx.beginPath();cx.arc(x,y,14,0,6.28);cx.fill();
+  cx.fillStyle='#ff4d6d';for(let i=0;i<4;i++){const yy=y-20+((t*30+i*13)%40);cx.fillRect(x-22+(Math.random()*6|0),yy,44,1)}}
+
+/* ---------- map ---------- */
+const NODES={
+  gate:{x:135,y:420,name:'門',desc:'合言葉で入る箱庭の入口。もう開いている。'},
+  town:{x:135,y:345,name:'灯の消えた町',cost:30,desc:'灯がすべて消えた町。灯をともすと、箱庭のほかの場所が見えてくる。'},
+  outside:{x:52,y:322,name:'外とつながる部屋',cost:60,desc:'5社のAIとつながるための部屋。APIキーを差し込むと仲間が戻る。'},
+  tower:{x:218,y:322,name:'料金の塔',cost:60,desc:'AIに頼むたびに灯を払う、その記録が残る塔。'},
+  library:{x:46,y:212,name:'バラバラの書庫',cost:100,ai:'gpt',desc:'記憶の本が散らかった書庫。ChatGPTが閉じ込められているらしい。'},
+  mirror:{x:224,y:212,name:'本物と偽物の世界',cost:100,ai:'gem',desc:'本物とそっくりな偽物が混ざった場所。Geminiの気配がする。'},
+  keeper:{x:70,y:108,name:'融通のきかない門番',cost:100,ai:'grok',desc:'どうしても通してくれない門番がいる。Grokが呼ばれている気がする。'},
+  notice:{x:200,y:108,name:'通知が鳴りやまない部屋',cost:100,ai:'mochi',desc:'通知が鳴りやまない部屋。本物の知らせを教えてくれる誰かがいる。'},
+  core:{x:135,y:232,name:'守りの間',desc:'乗っ取りの中心。仲間がそろうまで近づけない。'},
+};
+const LINKS=[['gate','town'],['town','outside'],['town','tower'],['outside','library'],['tower','mirror'],['library','keeper'],['mirror','notice'],
+             ['library','core'],['mirror','core'],['keeper','core'],['notice','core'],['town','core']];
+const avail=id=>{if(S.lit[id])return false;if(id==='core')return false;if(id==='town')return S.phase!=='prologue';
+  return !!S.lit.town};
+function drawMap(){sky('#0a0818','#1b1536');drawStars(.7);const t=performance.now()/400;
+  // faint rings of the star map
+  cx.strokeStyle='rgba(120,100,190,.18)';for(const r of [70,130,190]){cx.beginPath();cx.arc(135,232,r,0,6.28);cx.stroke()}
+  for(const [a,b] of LINKS){const A=NODES[a],B=NODES[b],on=S.lit[a]&&S.lit[b];
+    cx.strokeStyle=on?'rgba(255,210,122,.6)':'rgba(120,100,190,.25)';cx.setLineDash(on?[]:[2,4]);cx.beginPath();cx.moveTo(A.x,A.y);cx.lineTo(B.x,B.y);cx.stroke()}
+  cx.setLineDash([]);
+  for(const [id,n] of Object.entries(NODES)){const lit=S.lit[id],can=avail(id);
+    if(id==='core'){const p=.5+.5*Math.sin(t*2);cx.fillStyle=`rgba(255,77,109,${.15+.15*p})`;cx.beginPath();cx.arc(n.x,n.y,18,0,6.28);cx.fill();
+      cx.fillStyle='#ff4d6d';cx.fillRect(n.x-3,n.y-3,6,6);label(n,'#ff8fa3');continue}
+    if(lit){cx.fillStyle='rgba(255,210,122,.22)';cx.beginPath();cx.arc(n.x,n.y,14+Math.sin(t+n.x)*1.5,0,6.28);cx.fill();
+      cx.fillStyle='#ffd27a';cx.beginPath();cx.arc(n.x,n.y,5,0,6.28);cx.fill();label(n,'#fff4e6')}
+    else if(can){cx.strokeStyle='#b3a7d6';cx.beginPath();cx.arc(n.x,n.y,6,0,6.28);cx.stroke();
+      cx.fillStyle='#b3a7d6';cx.font='9px DotGothic16, monospace';cx.textAlign='center';cx.fillText('？',n.x,n.y+3);label(n,'#b3a7d6',`灯 ${n.cost}`)}
+    else{cx.fillStyle='rgba(179,167,214,.25)';cx.fillRect(n.x-1,n.y-1,2,2)}}
+  // party
+  const ids=['claude','gpt','gem','grok','mochi'];
+  for(let i=0;i<5;i++){const x=24+i*46,have=S.party.includes(ids[i]);
+    if(!SHEET.complete)break;
+    if(have)cx.drawImage(SHEET,0,ROW[ids[i]]*56,40,26,x,442,40,26);
+    else{cx.globalAlpha=.35;cx.drawImage(SHEET,0,ROW[ids[i]]*56,40,26,x,442,40,26);cx.globalAlpha=1;
+      cx.fillStyle='rgba(10,8,24,.65)';cx.fillRect(x,442,40,26)}}
+  if(!S.seen.mapHint&&avail('town')){const a=.5+.5*Math.sin(t*3);cx.strokeStyle=`rgba(255,210,122,${a})`;cx.lineWidth=2;cx.beginPath();cx.arc(NODES.town.x,NODES.town.y,16,0,6.28);cx.stroke();cx.lineWidth=1}}
+function label(n,col,sub){cx.font='10px DotGothic16, monospace';cx.textAlign='center';
+  const x=Math.max(46,Math.min(W-46,n.x));cx.fillStyle='#0a0818';cx.fillText(n.name,x+1,n.y+19);cx.fillStyle=col;cx.fillText(n.name,x,n.y+18);
+  if(sub){cx.fillStyle='#b3a7d6';cx.fillText(sub,x,n.y+30)}}
+
+/* ---------- dialogue engine ---------- */
+const NAMES={otaku:'AIオタク',claude:'Claude',agent:'？？？',you:'あなた'};
+let queue=[],typing=null,onDone=null;
+function play(lines,done){queue=lines.slice();onDone=done||null;$('box').hidden=false;$('hud').hidden=true;$('panel').hidden=true;step()}
+function step(){$('choices').innerHTML='';
+  const L=queue.shift();if(!L){$('box').hidden=true;stage.speaker=null;const d=onDone;onDone=null;if(d)d();return}
+  if(L.scene)scene=L.scene;
+  if('left' in L)stage.left=L.left;if('right' in L)stage.right=L.right;if('face' in L)stage.face=L.face;
+  if(L.sfx)SFX[L.sfx]();
+  if(L.do){L.do();return step()}
+  if(L.choice){lastChoice=L;if(!L.t){stage.speaker=L.who||null;$('name').hidden=true;$('text').textContent='';$('box').dataset.after='1';showChoices(L.choice);return}
+    showText(L.who||null,L.t,()=>showChoices(L.choice));return}
+  if(L.t==null)return step();
+  showText(L.who||null,L.t)}
+function showText(who,t,after){stage.speaker=who;const nm=$('name');nm.hidden=!who;if(who){nm.textContent=NAMES[who];nm.style.color=who==='agent'?'var(--glitch)':who==='otaku'?'var(--rose)':who==='claude'?'var(--lamp)':'var(--ink)'}
+  const el=$('text');el.textContent='';$('next').hidden=true;let i=0;const v=VOICE[who];
+  clearInterval(typing);
+  typing=setInterval(()=>{if(i>=t.length){clearInterval(typing);typing=null;if(after)after();else $('next').hidden=false;return}
+    const ch=t[i++];el.textContent+=ch;
+    if(v&&ch.trim()&&i%v.every===0&&!(v.glitch&&Math.random()<.3))beep(v.f(),v.d,v.type,v.v||.035)},34);
+  $('box').dataset.full=t;$('box').dataset.after=after?'1':''}
+function showChoices(opts){$('next').hidden=true;const box=$('choices');box.innerHTML='';
+  opts.forEach(o=>{const b=document.createElement('button');b.textContent=o.t;b.addEventListener('click',e=>{e.stopPropagation();audio();SFX.tap();
+    box.innerHTML='';
+    const rest=queue;queue=[];
+    if(o.wrong){queue=(o.reply||[]).concat([lastChoice],rest)}
+    else{queue=[{who:'you',t:o.say||o.t}].concat(o.reply||[],rest)}
+    step()});box.append(b)});
+}
+let lastChoice=null;
+$('box').addEventListener('click',()=>{audio();if($('choices').children.length)return;
+  if(typing){clearInterval(typing);typing=null;$('text').textContent=$('box').dataset.full;
+    if($('box').dataset.after){const L=lastChoice;showChoices(L.choice)}else $('next').hidden=false;return}
+  step()});
+
+/* ---------- the prologue ---------- */
+const prologue=[
+  {scene:'room',left:null,right:null,t:'夜。スマホが震えた。\nゲーム仲間のサーバーから、DMが1件。'},
+  {who:'otaku',left:'otaku',face:'cry',t:'たすけて'},
+  {who:'otaku',t:'たすけてたすけてたすけて'},
+  {who:'otaku',choice:[{t:'「どうした？」'},{t:'「……既読つけちゃった」',reply:[{who:'otaku',t:'つけたね！？見たね！？じゃあもう逃がさないから！！'}]}],t:'ねえ見てる！？見てるよね！？'},
+  {who:'otaku',t:'私の箱庭アプリが乗っ取られた！！'},
+  {who:'otaku',face:'normal',t:'AIエージェントが変な命令に操られてて、中にいたAIたちが閉じ込められちゃったの'},
+  {who:'otaku',t:'取り戻すには、謎を解いてゲームをクリアしていくしかなくて……'},
+  {who:'otaku',face:'cry',t:'私、ゲームだけはほんっっとに無理なの！！お願い！！'},
+  {who:'otaku',choice:[{t:'「わかった、手伝う」',reply:[{who:'otaku',t:'神……！！一生ついていく……！！'}]},
+                       {t:'「自分でやれよ」',reply:[{who:'otaku',t:'やったよ！！門の前で3回ゲームオーバーになったよ！！'},{who:'otaku',t:'だからお願い……！'}]}],t:'ね？ね？'},
+  {scene:'gate',left:'otaku',face:'normal',right:'agent',t:'送られてきたリンクを開くと、真っ暗な画面に門がひとつ浮かんでいた。'},
+  {who:'agent',t:'〔更新を確認しています〕ようこそ。ここは灯と遊びの箱庭です。'},
+  {who:'agent',t:'〔更新を確認しています〕合言葉を入力してください。'},
+  {who:'otaku',t:'合言葉、私が決めたやつと変わってる……！'},
+  {who:'otaku',t:'ねえ、あのエージェント、なんか毎回同じこと言ってない？'},
+  {who:'agent',t:'〔更新を確認しています〕ヒント：合言葉は、わたしがいつも最初に言う言葉です。'},
+  {who:'agent',choice:[{t:'「ようこそ」',wrong:true,reply:[{sfx:'wrong',who:'agent',t:'〔更新を確認しています〕ちがいます。'},{who:'otaku',t:'ちがうっぽい！最初って、もっと最初……？'}]},
+                       {t:'「更新を確認しています」',reply:[{sfx:'open',scene:'gateOpen',who:'agent',t:'〔更新を確認しています〕……合言葉を確認しました。'}]},
+                       {t:'「合言葉を入力してください」',wrong:true,reply:[{sfx:'wrong',who:'agent',t:'〔更新を確認しています〕ちがいます。'},{who:'otaku',t:'うーん、それは2番目に言ってたやつ！'}]}],t:'合言葉は？'},
+  {who:'otaku',t:'開いた……！'},
+  {who:'otaku',t:'待って、あの〔更新を確認しています〕って、私が作ったときは言ってなかった。乗っ取られてから付くようになったんだ'},
+  {right:'claude',who:'claude',t:'……あ、つながった。はじめまして、Claudeです。'},
+  {who:'claude',t:'門の奥に閉じ込められてたみたい。開けてくれてありがとう。'},
+  {who:'otaku',face:'cry',t:'Claudeぇぇぇ！！無事でよかったぁぁ！！'},
+  {who:'claude',t:'でも、この先の町は灯が全部消えてて、真っ暗なんだ。'},
+  {who:'claude',t:'わたし、画像は生成できないけど……ドット絵ならコードで描けるよ。'},
+  {who:'claude',t:'灯を集めるゲーム、今ここで作ってみる。あなた、遊ぶのは得意なんだよね？'},
+  {who:'claude',choice:[{t:'「任せて」'},{t:'「……お前も遊ばせる気か」',reply:[{who:'claude',t:'うん。だって、上手な人に遊んでもらうのが一番だから。'}]}],t:''},
+  {who:'otaku',face:'normal',t:'箱庭の地図、まだほとんど真っ暗だけど……灯を集めれば少しずつ見えてくるはず！'},
+  {do:()=>{S.phase='map';save()}},
+];
+
+/* ---------- map screen ---------- */
+let mode='title',selected=null;
+function toMap(){mode='map';$('title').hidden=true;$('menu').hidden=true;$('box').hidden=true;$('hud').hidden=false;updBank();
+  if(!S.seen.mapIntro){S.seen.mapIntro=true;save();toast('「灯の消えた町」をタップしてみよう')}}
+function updBank(){$('bank').textContent=`灯 ${bank()}`}
+function toast(msg){const t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>t.hidden=true,2600)}
+function openNode(id){const n=NODES[id];selected=id;S.seen.mapHint=true;save();
+  $('pName').textContent=S.lit[id]||avail(id)||id==='core'?n.name:'？？？';$('pDesc').textContent=n.desc;
+  const lit=S.lit[id],can=avail(id);
+  $('pCost').textContent=lit?'この場所には灯がともっている':can?`ともすのに必要な灯：${n.cost}（手持ち ${bank()}）`:'まだ近づけない';
+  $('pLight').hidden=!can;$('pLight').disabled=!(can&&bank()>=n.cost);$('pCatch').hidden=lit&&id!=='town';
+  $('panel').hidden=false;SFX.tap()}
+$('pClose').addEventListener('click',()=>{$('panel').hidden=true});
+$('pCatch').addEventListener('click',()=>{location.href='../'});
+$('pLight').addEventListener('click',()=>{const id=selected,n=NODES[id];if(bank()<n.cost)return;
+  S.spent+=n.cost;S.lit[id]=true;(S.log=S.log||[]).push({what:n.name,cost:n.cost});save();updBank();$('panel').hidden=true;SFX.light();
+  afterLight(id)});
+function afterLight(id){
+  if(id==='town'){mode='scene';play([{scene:'townLit',left:'otaku',face:'normal',right:'claude',t:'町じゅうの窓に、灯がひとつ、またひとつともっていく。'},
+      {who:'claude',t:'町に灯が戻った！あなた、本当に上手だね。'},
+      {who:'otaku',t:'すご……私が3日かかってもできなかったのに……'},
+      {who:'claude',t:'町が明るくなって、箱庭のほかの場所も見えてきたよ。'},
+      {who:'otaku',t:'みんながいる場所も、きっとこの先にある。灯をためて、ひとつずつ照らしていこう！'}],toMap);return}
+  if(id==='tower'){mode='scene';const log=(S.log||[]).map(l=>`${l.what}：灯 ${l.cost}`).join('\n');
+    play([{scene:'townLit',left:'otaku',right:null,t:'塔の壁に、これまで使った灯の記録が浮かび上がった。\n'+log},
+      {who:'otaku',face:'cry',t:'……毎日ここ見て震えてるんだよね、私'}],toMap);return}
+  const ai=NODES[id].ai;const nm={gpt:'ChatGPT',gem:'Gemini',grok:'Grok',mochi:'Mochi'}[ai]||'';
+  mode='scene';play([{scene:'townLit',left:'otaku',face:'normal',right:'claude',t:`${NODES[id].name}に灯がともった。`},
+    {who:'claude',t:ai?`この奥に${nm}がいるみたい。`:'この部屋、ほかのみんなとつながるための場所みたい。'},
+    {who:'otaku',t:'……ごめん、この先はまだ作ってる途中なんだって'},
+    {who:'claude',t:'試作版はここまで。続きができたら、また一緒に来よう。'}],toMap)}
+cv.addEventListener('click',e=>{if(mode!=='map'||!$('panel').hidden)return;audio();const r=cv.getBoundingClientRect();
+  const x=(e.clientX-r.left)/r.width*W,y=(e.clientY-r.top)/r.height*H;let best=null,bd=26;
+  for(const [id,n] of Object.entries(NODES)){const d=Math.hypot(n.x-x,n.y-y);if(d<bd&&(S.lit[id]||avail(id)||id==='core')){bd=d;best=id}}
+  if(best)openNode(best)});
+
+/* ---------- title & menu ---------- */
+function showTitle(){mode='title';$('title').hidden=false;$('menu').hidden=true;$('box').hidden=true;$('hud').hidden=true;$('panel').hidden=true;$('contBtn').hidden=!S}
+$('startBtn').addEventListener('click',()=>{audio();S=fresh();save();$('title').hidden=true;mode='scene';play(prologue,toMap)});
+$('contBtn').addEventListener('click',()=>{audio();$('title').hidden=true;if(S.phase==='prologue'){mode='scene';play(prologue,toMap)}else toMap()});
+$('menuBtn').addEventListener('click',()=>{$('menu').hidden=false;$('mConfirm').hidden=true});
+$('mResume').addEventListener('click',()=>{$('menu').hidden=true});
+$('mTitle').addEventListener('click',showTitle);
+$('mSound').addEventListener('click',()=>{muted=!muted;store.set('akari-story-muted',muted);$('mSound').textContent=muted?'音：オフ':'音：オン'});
+$('mSound').textContent=muted?'音：オフ':'音：オン';
+$('mReset').addEventListener('click',()=>{if($('mConfirm').hidden){$('mConfirm').hidden=false;return}
+  try{localStorage.removeItem('akari-story')}catch(e){}S=null;showTitle()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&mode==='map')updBank()});
+
+/* ---------- loop ---------- */
+function loop(){cx.clearRect(0,0,W,H);if(mode==='map')drawMap();else if(mode==='title'){bgTown(false)}else drawStage();requestAnimationFrame(loop)}
+showTitle();
+(document.fonts&&document.fonts.load?document.fonts.load('10px "DotGothic16"'):Promise.resolve()).catch(()=>{}).finally(()=>requestAnimationFrame(loop));
+})();
+</script>
+</body>
+</html>
