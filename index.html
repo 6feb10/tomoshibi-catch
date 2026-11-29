@@ -115,7 +115,7 @@ const W=270,H=480,FLOOR=404,CALL=175,WARD=58;
 const SHEET=new Image(); SHEET.src='assets/sprites.png';
 const CHARS=[
  {id:'claude',name:'Claude',row:0,speed:230,skill:'ともしび',dur:6,desc:'灯を遠くから呼び寄せて、バグを遠ざける'},
- {id:'gpt',name:'ChatGPT',row:1,speed:230,skill:'最適化',dur:6,desc:'時間がゆっくりになって、灯がたくさん降る'},
+ {id:'gpt',name:'ChatGPT',row:1,speed:230,skill:'最適化',dur:6,desc:'灯だけゆっくりになって、たくさん降る'},
  {id:'gem',name:'Gemini',row:2,speed:230,skill:'ふたご',dur:7,desc:'考えて動く分身が灯を集めてバグも防ぐ。点数1.25倍'},
  {id:'grok',name:'Grok',row:3,speed:265,skill:'ぶっ壊す',dur:5,desc:'バグを星に変えて、寄ってくるバグを5秒間砕きまくる'},
 ];
@@ -353,7 +353,7 @@ function update(dt){
   const boxes=[catchBox(G.x)];if(G.twin){const b=catchBox(G.twinX);b.twin=true;boxes.unshift(b)}
   for(const it of G.items){
     it.t+=dt;
-    if(it.type==='bug'&&it.zig)it.x+=Math.sin(it.t*4)*40*dt*slow;
+    if(it.type==='bug'&&it.zig)it.x+=Math.sin(it.t*4)*40*dt;
     if(it.type==='heart')it.x+=Math.cos(it.t*2.5)*30*dt*slow;
     const claudeOn=ch.id==='claude'&&G.skillT>0;
     const dx=G.x-it.x,dy=(FLOOR-30)-it.y,d=Math.hypot(dx,dy)||1;
@@ -365,7 +365,7 @@ function update(dt){
       if(ch.id==='grok'&&G.skillT>0&&it.type==='bug'&&d<150){it.x+=dx/d*200*dt;it.y+=Math.max(0,dy/d)*120*dt} // bugs get pulled into the rampage
       if(claudeOn&&it.type==='bug'&&d<WARD){it.x-=Math.sign(dx||1)*300*dt; // her light keeps bugs away
         if(it.x<=6||it.x>=W-6){it.dead=true;burst(it.x,it.y,['#ffd27a','#e0455a'],8);G.score+=10;pop(it.x,it.y,'+10','#ffd27a')}}
-      it.y+=it.vy*dt*slow}
+      it.y+=it.vy*dt*(it.type==='bug'?1:slow)}
     it.x=Math.max(5,Math.min(W-5,it.x));
     for(const b of boxes){if(!it.dead&&it.x>b.l&&it.x<b.r&&it.y>b.t&&it.y<b.b){
       if(b.twin&&it.type==='bug'){it.dead=true;burst(it.x,it.y,['#9b6bff','#4fe0ff','#ffffff'],10);G.score+=30;pop(it.x,it.y,'ガード +30','#b4bcff');SFX.catch(2)}
@@ -430,6 +430,8 @@ function draw(){
     if(it.type==='star'){cx.fillStyle='rgba(190,230,255,.2)';cx.beginPath();cx.arc(it.x,it.y,8,0,6.28);cx.fill()}
     if(it.type==='heart'){cx.fillStyle='rgba(255,150,190,.28)';cx.beginPath();cx.arc(it.x,it.y,9+Math.sin(it.t*6)*2,0,6.28);cx.fill()}
     if(it.type==='bug'&&Math.random()<.08)x+=Math.random()<.5?-2:2;
+    if(it.type==='bug'&&it.zig){const up=((it.t*14)|0)%2;cx.fillStyle='rgba(190,240,255,.9)';
+      cx.fillRect(x-3,y+2-up*2,3,2);cx.fillRect(x-2,y+4-up*2,2,1);cx.fillRect(x+9,y+2-up*2,3,2);cx.fillRect(x+9,y+4-up*2,2,1)}
     cx.drawImage(im,x,y)}
   const posing=G.showT>0;const frame=posing?1+((G.t*6)|0)%8:0;
   if(G.twin)drawChar(G.twinX,1+((G.t*6+4)|0)%8,.55);
