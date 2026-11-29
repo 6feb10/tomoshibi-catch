@@ -117,7 +117,7 @@ const CHARS=[
  {id:'claude',name:'Claude',row:0,speed:230,skill:'ともしび',dur:6,desc:'灯を遠くから呼び寄せて、バグを遠ざける'},
  {id:'gpt',name:'ChatGPT',row:1,speed:230,skill:'最適化',dur:6,desc:'時間がゆっくりになって、灯がたくさん降る'},
  {id:'gem',name:'Gemini',row:2,speed:230,skill:'ふたご',dur:7,desc:'自分で考えて動く分身が、灯を集めてバグも防ぐ'},
- {id:'grok',name:'Grok',row:3,speed:265,skill:'ぶっ壊す',dur:5,desc:'バグを星に変えて、5秒間バグを砕きまくる'},
+ {id:'grok',name:'Grok',row:3,speed:265,skill:'ぶっ壊す',dur:5,desc:'バグを星に変えて、寄ってくるバグを5秒間砕きまくる'},
 ];
 const $=id=>document.getElementById(id);
 const wrap=$('wrap'),cv=$('game'),cx=cv.getContext('2d');
@@ -144,7 +144,8 @@ function pix(rows,pal){const c=document.createElement('canvas');c.width=rows[0].
 const IMG={
   light:pix(["..yyy..",".yYYYy.","yYWWWYy","yYWWWYy","yYWWWYy",".yYYYy.","..yyy.."],{y:'#c8742e',Y:'#ffd27a',W:'#fff8e0'}),
   star:pix(["...Y...","...Y...","..YWY..","YYWWWYY","..YWY..","...Y...","...Y..."],{Y:'#bfe3ff',W:'#ffffff'}),
-  heart:pix([".RR.RR.","RWRRRRR","RRRRRRR",".RRRRR.","..RRR..","...R..."],{R:'#ff6b81',W:'#ffd0d8'}),
+  heart:pix([".WW...WW.","WRRW.WRRW","WRPRWRRRW","WRRRRRRRW",".WRRRRRW.","..WRRRW..","...WRW...","....W...."],{R:'#ff5c8a',P:'#ffd0e0',W:'#ffffff'}),
+  heartS:pix([".RR.RR.","RWRRRRR","RRRRRRR",".RRRRR.","..RRR..","...R..."],{R:'#ff6b81',W:'#ffd0d8'}),
   bug:pix(["..O...O..","...O.O...",".OOOOOOO.","OrrrrrrrO","OrWOrWOrO","OrrrrrrrO","OgrgrgrgO",".OOOOOOO.","O.O...O.O"],
           {O:'#1a1020',r:'#e0455a',W:'#ffffff',g:'#4fe0ff'}),
 };
@@ -351,6 +352,7 @@ function update(dt){
   for(const it of G.items){
     it.t+=dt;
     if(it.type==='bug'&&it.zig)it.x+=Math.sin(it.t*4)*40*dt*slow;
+    if(it.type==='heart')it.x+=Math.cos(it.t*2.5)*30*dt*slow;
     const claudeOn=ch.id==='claude'&&G.skillT>0;
     const dx=G.x-it.x,dy=(FLOOR-30)-it.y,d=Math.hypot(dx,dy)||1;
     // Claude: a light that enters the call range locks on and keeps chasing her until caught
@@ -358,6 +360,7 @@ function update(dt){
     if(it.homing){it.hs=Math.min(380,(it.hs||150)+420*dt);it.x+=dx/d*it.hs*dt;it.y+=dy/d*it.hs*dt;
       if(Math.random()<.35)G.parts.push({x:it.x,y:it.y,vx:0,vy:0,life:.25,c:'#ffd27a'})}
     else{
+      if(ch.id==='grok'&&G.skillT>0&&it.type==='bug'&&d<150){it.x+=dx/d*200*dt;it.y+=Math.max(0,dy/d)*120*dt} // bugs get pulled into the rampage
       if(claudeOn&&it.type==='bug'&&d<WARD){it.x-=Math.sign(dx||1)*300*dt; // her light keeps bugs away
         if(it.x<=6||it.x>=W-6){it.dead=true;burst(it.x,it.y,['#ffd27a','#e0455a'],8);G.score+=10;pop(it.x,it.y,'+10','#ffd27a')}}
       it.y+=it.vy*dt*slow}
@@ -374,12 +377,15 @@ function update(dt){
   for(const p of G.pops){p.y-=24*dt;p.life-=dt}G.pops=G.pops.filter(p=>p.life>0);
   updSkillBtn();
 }
-function spawn(slowOn){const r=Math.random(),t=G.t;const bugP=Math.min(.36,.14+t*.0035)*(slowOn?.15:1);let type='light';
+function spawn(slowOn){const r=Math.random(),t=G.t;const rage=ch.id==='grok'&&G.skillT>0;
+  const bugP=Math.min(rage?.6:.36,(.14+t*.0035)*(slowOn?.15:1)*(rage?1.4:1));let type='light';
   if(G.lives<3&&r<.018)type='heart';else if(r<.09)type='star';else if(r<.09+bugP)type='bug';
-  const vy=(78+t*1.5+rnd(0,40))*(type==='star'?1.35:type==='bug'?1.1:1);
+  const vy=(78+t*1.5+rnd(0,40))*(type==='star'?1.35:type==='bug'?1.1:type==='heart'?.7:1);
   G.items.push({type,x:rnd(12,W-12),y:-8,vy,t:0,zig:type==='bug'&&G.wave>=3&&Math.random()<.5})}
 function hitItem(it){it.dead=true;
-  if(it.type==='bug'){if(ch.id==='grok'&&G.skillT>0){burst(it.x,it.y,['#e0455a','#4fe0ff','#ffffff'],14);G.score+=50;pop(it.x,it.y,'粉砕 +50','#4fe0ff');G.shake=.12;SFX.boom();return}
+  if(it.type==='bug'){if(ch.id==='grok'&&G.skillT>0){G.combo++;G.maxCombo=Math.max(G.maxCombo,G.combo);const pts=Math.round(25*mult());G.score+=pts;
+      burst(it.x,it.y,['#e0455a','#4fe0ff','#ffffff'],14);pop(it.x,it.y,'粉砕 +'+pts,'#4fe0ff');G.shake=.12;SFX.boom();
+      G.items.push({type:'light',x:Math.max(12,Math.min(W-12,it.x+rnd(-24,24))),y:Math.max(20,it.y-40),vy:70,t:0});return}
     if(G.inv>0){burst(it.x,it.y,['#e0455a','#4fe0ff'],10);return}
     G.lives--;G.combo=0;G.inv=1.3;G.shake=.3;SFX.hit();burst(it.x,it.y,['#e0455a','#ffffff'],12);if(G.lives<=0)gameOver();return}
   if(it.type==='heart'){if(G.lives<3){G.lives++;pop(it.x,it.y,'ライフ+1','#ff6b81')}else{G.score+=100;pop(it.x,it.y,'+100','#ff6b81')}SFX.heart();return}
@@ -420,6 +426,7 @@ function draw(){
   for(const it of G.items){const im=IMG[it.type];let x=Math.round(it.x-im.width/2),y=Math.round(it.y-im.height/2);
     if(it.type==='light'){cx.fillStyle='rgba(255,200,110,.18)';cx.beginPath();cx.arc(it.x,it.y,7+Math.sin(it.t*8),0,6.28);cx.fill()}
     if(it.type==='star'){cx.fillStyle='rgba(190,230,255,.2)';cx.beginPath();cx.arc(it.x,it.y,8,0,6.28);cx.fill()}
+    if(it.type==='heart'){cx.fillStyle='rgba(255,150,190,.28)';cx.beginPath();cx.arc(it.x,it.y,9+Math.sin(it.t*6)*2,0,6.28);cx.fill()}
     if(it.type==='bug'&&Math.random()<.08)x+=Math.random()<.5?-2:2;
     cx.drawImage(im,x,y)}
   const posing=G.showT>0;const frame=posing?1+((G.t*6)|0)%8:0;
@@ -433,7 +440,7 @@ function draw(){
   cx.restore();
   // HUD
   text(String(G.score).padStart(6,'0'),8,22,16,'#fff4e6');
-  for(let i=0;i<3;i++){cx.globalAlpha=i<G.lives?1:.25;cx.drawImage(IMG.heart,8+i*10,30);cx.globalAlpha=1}
+  for(let i=0;i<3;i++){cx.globalAlpha=i<G.lives?1:.25;cx.drawImage(IMG.heartS,8+i*10,30);cx.globalAlpha=1}
   if(G.combo>=2)text(`${G.combo} コンボ ×${mult()}`,8,52,12,G.combo>=10?'#ffd27a':'#b3a7d6');
   text(`WAVE ${G.wave}`,W/2,22,12,'#b3a7d6','center');
   if(G.banner>0&&((G.banner*6)|0)%2===0)text(G.wave===1?'灯を集めよう！':`WAVE ${G.wave}`,W/2,170,24,'#ffd27a','center');
