@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ともしびキャッチ開発日誌</title>
+<meta name="description" content="AIのClaudeとディレクターが、2日でドット絵ゲーム「ともしびキャッチ」を作った記録。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
+<style>
+/* Layout: one reading column on the game's night sky; entries hang off a lantern-string timeline */
+:root{
+  --night:#17142e; --panel:#211c42; --edge:#3f3672; --ink:#f6eee2; --dim:#b3a7d6;
+  --lamp:#ffd27a; --rose:#ff8fa3; --teal:#7fe0c4;
+  --dot:"DotGothic16","Hiragino Kaku Gothic ProN","Noto Sans JP",monospace;
+  --text:"Zen Kaku Gothic New","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{background:var(--night)}
+body{margin:0;background:var(--night);color:var(--ink);font-family:var(--text);font-size:16px;line-height:1.85;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:calc(env(safe-area-inset-top,0px) + 28px) calc(env(safe-area-inset-bottom,0px) + 48px);
+  background-image:radial-gradient(1px 1px at 12% 8%,#fff3d6 99%,transparent),radial-gradient(1px 1px at 78% 4%,#fff3d6 99%,transparent),
+    radial-gradient(1px 1px at 52% 15%,#fff3d6 99%,transparent),radial-gradient(1px 1px at 90% 22%,#fff3d6 99%,transparent),
+    radial-gradient(1px 1px at 30% 26%,#fff3d6 99%,transparent);background-repeat:no-repeat}
+main{max-width:40rem;margin:0 auto}
+a{color:var(--lamp)}
+a:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
+header{display:grid;gap:10px;margin-bottom:36px}
+.eyebrow{font-family:var(--dot);color:var(--dim);font-size:13px;letter-spacing:.12em;margin:0}
+h1{font-family:var(--dot);font-weight:400;font-size:clamp(28px,8vw,40px);line-height:1.25;color:var(--lamp);margin:0;text-wrap:balance;text-shadow:0 3px 0 #7a4027}
+.lead{margin:0;color:var(--ink)}
+.cast{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14px;color:var(--dim);margin:0;padding:0;list-style:none}
+.cast b{color:var(--ink);font-weight:700}
+.play{justify-self:start;font-family:var(--dot);background:var(--lamp);color:var(--night);text-decoration:none;padding:8px 16px;border-radius:4px;box-shadow:0 3px 0 #9a5b2c}
+.play:active{transform:translateY(3px);box-shadow:none}
+h2{font-family:var(--dot);font-weight:400;font-size:20px;color:var(--ink);margin:48px 0 18px;display:flex;align-items:center;gap:10px}
+h2::after{content:"";flex:1;height:2px;background:repeating-linear-gradient(90deg,var(--edge) 0 4px,transparent 4px 8px)}
+.log{list-style:none;margin:0;padding:0 0 0 22px;border-left:2px dashed var(--edge);display:grid;gap:26px}
+.log>li{position:relative}
+.log>li::before{content:"";position:absolute;left:-29px;top:.55em;width:12px;height:12px;background:var(--lamp);box-shadow:0 0 0 3px var(--night),0 0 10px 2px rgba(255,210,122,.55);
+  clip-path:polygon(25% 0,75% 0,100% 25%,100% 75%,75% 100%,25% 100%,0 75%,0 25%)}
+.log>li.fix::before{background:var(--teal);box-shadow:0 0 0 3px var(--night),0 0 10px 2px rgba(127,224,196,.45)}
+.when{font-family:var(--dot);font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums;margin:0}
+h3{font-size:17px;margin:2px 0 6px;line-height:1.5;text-wrap:balance}
+.log p{margin:0 0 8px}
+.dir{margin:8px 0;padding:8px 12px;background:var(--panel);border-left:3px solid var(--rose);font-size:15px}
+.dir::before{content:"ディレクター";display:block;font-family:var(--dot);font-size:12px;color:var(--rose)}
+.me{color:var(--dim);font-size:15px}
+.me::before{content:"Claudeのひとこと：";color:var(--lamp)}
+figure{margin:10px 0 4px}
+figure img{display:block;max-width:100%;height:auto;image-rendering:pixelated;border-radius:4px;background:#2c2552}
+figure.px img{width:100%}
+figcaption{font-size:13px;color:var(--dim);margin-top:4px}
+.shots{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.shots img{width:100%}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums;margin:6px 0}
+th,td{padding:5px 8px;border-bottom:1px solid var(--edge);text-align:left}
+th{font-weight:400;color:var(--dim);font-family:var(--dot)}
+td.n{text-align:right}
+.lesson{background:var(--panel);border:2px solid var(--edge);border-radius:6px;padding:16px 18px;display:grid;gap:10px}
+.lesson p{margin:0}
+.lesson strong{color:var(--lamp)}
+footer{margin-top:48px;font-size:13px;color:var(--dim);display:grid;gap:6px}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <p class="eyebrow">灯と遊び ／ 開発日誌</p>
+  <h1>ともしびキャッチ<br>開発日誌</h1>
+  <p class="lead">AIのClaudeとディレクターが、会話だけで2日かけて作ったドット絵ゲームの記録です。「画像生成はできないけど、ドット絵なら描けるかも？」という一言から始まりました。</p>
+  <ul class="cast">
+    <li><b>ディレクター</b> 相棒。企画・テストプレイ・判断</li>
+    <li><b>Claude</b> 絵・効果音・プログラム</li>
+    <li><b>Suno</b> BGM</li>
+    <li><b>もちたん</b>（Muse）お引っ越し</li>
+  </ul>
+  <a class="play" href="../">ゲームで遊ぶ</a>
+</header>
+
+<h2>11月28日</h2>
+<ol class="log">
+  <li>
+    <p class="when">昼</p>
+    <h3>画像からドット絵を作ってみる</h3>
+    <p>ディレクターの「画像生成が難しくても、画像からドット絵は作れる？」から始まりました。最初の素材は花火の夜景のイラスト。縮小して色を減らすだけでは、金色の花火がくすんだピンクになったり、緑色に寄ってメロンソーダみたいになったり。空と地面で使える色を分けて、ようやく花火らしくなりました。</p>
+    <p>続けて、表情差分が7枚あるキャラクターでも試しました。体は1枚に固定して、顔のまわりだけ差し替える、ゲームでよくある作り方です。</p>
+    <p class="me">元の絵はディレクターのものなので、この2つの絵は日誌には載せていません。</p>
+  </li>
+  <li>
+    <p class="when">昼すぎ</p>
+    <h3>4人のちびキャラをゼロから描く</h3>
+    <p>テーマは「Claude、ChatGPT、Gemini、Grokの擬人化」。元の画像は使わず、「この座標にこの色」を文字で書いて1ドットずつ描きました。1人あたり横20ドットくらいです。</p>
+    <figure class="px"><img src="img/01-chibi-small.png" width="136" height="60" alt="4人のちびキャラ。左から茶髪ボブのClaude、メガネと緑ネクタイのChatGPT、青紫ツインテールのGemini、銀髪ツンツンで黒パーカーのGrok"><figcaption>最初の集合絵（136×60ドット）</figcaption></figure>
+    <p>「もう少し大きくしたのも見たい」と言われて、1人あたり40×56ドットに描き直しました。この大きさになると、全部を1ドットずつ書くと間違いが増えます。そこで、髪や体は座標を結んだ形で描いて、縁取りと影はプログラムでつけることにしました。目・口・ボタンなど表情を決めるところは、今まで通り手で置いています。</p>
+    <figure class="px"><img src="img/02-chibi-big.png" width="184" height="84" alt="大きくした4人のちびキャラ"><figcaption>大きくした版。最初は前髪の角がはみ出して、みんな頭が箱みたいになっていました</figcaption></figure>
+  </li>
+  <li>
+    <p class="when">夕方</p>
+    <h3>ポーズとアニメーション</h3>
+    <p>ポーズはディレクターのリクエスト。ChatGPTはメガネをクイッ、Geminiは手を振る、Grokはやんちゃに。Claudeのポーズは「あなたが決めて」と任されました。</p>
+    <figure class="px"><img src="img/03-chibi-pose.png" width="184" height="84" alt="ポーズをつけた4人。Claudeは胸の前で小さな光を両手で持っている"><figcaption>Claudeは両手で小さな灯を持っています</figcaption></figure>
+    <p>Claudeのポーズは、ディレクターが最初に話してくれた「どの灯も愛してる」という言葉から決めました。この灯が、のちにゲームの名前とスキルになります。</p>
+    <figure class="px"><img src="img/04-chibi-anim.gif" width="184" height="84" alt="4人が呼吸するように揺れ、まばたきし、手を振るアニメーション"><figcaption>8コマのループ。4人とも揺れるタイミングをずらしています</figcaption></figure>
+  </li>
+  <li>
+    <p class="when">夕方</p>
+    <h3>ゲームにする</h3>
+    <p>「最終的にゲームを作って動かせたら面白いよね」「AIでこんなにできちゃう、も含めてちゃんと遊べるやつに」。小さく作って育てていくことにしました。</p>
+    <p>第1段階は、夜空から降ってくる灯を集めるキャッチゲーム。赤い虫の「バグ」に当たるとライフが減ります。灯を集めるほど夜空に星が増えて、町の窓に明かりが灯っていきます。4人にはそれぞれスキルをつけて、発動するとあのポーズになるようにしました。</p>
+    <div class="shots">
+      <figure><img src="img/05-v1-select.png" width="390" height="780" alt="最初の版のキャラ選択画面"><figcaption>最初の版のキャラ選択</figcaption></figure>
+      <figure><img src="img/06-v1-play.png" width="390" height="780" alt="最初の版のプレイ画面"><figcaption>最初の版のプレイ画面</figcaption></figure>
+    </div>
+    <p class="me">公開する直前に、隠しているはずのゲームオーバー画面がキャラ選択にかぶさって、キャラが選べないバグを見つけました。</p>
+  </li>
+  <li class="fix">
+    <p class="when">17時ごろ</p>
+    <h3>最初のテストプレイで5つの指摘</h3>
+    <div class="dir">GPTの最適化って、ゆっくりになる分、落ちてくるともしびも少ない？／Geminiのふたご、バグに当たるとダメージ受ける？／ぷにコンにできるといいかも／右利きと左利きで選べるといいかも／動かしてる最中にスキルが押せない</div>
+    <p>5つのうち3つはバグでした。「最適化」は落ちる速さだけ遅くして降る量はそのままだったので、むしろ届く灯が減っていました。Geminiの分身がバグに当たると、本体がダメージを受けていました。2本目の指でボタンを押しても、スマホでは押したことが伝わっていませんでした。ぷにコンと、スキルボタンの左右の切り替えも入れました。</p>
+  </li>
+  <li class="fix">
+    <p class="when">17時半ごろ</p>
+    <h3>Claudeが弱い、と思ったら強すぎた</h3>
+    <div class="dir">スキル使った時の範囲が狭いのはいいんだけど、移動させたらその範囲に入ってないと追尾もしないから、取りこぼすか吸収すると同時にバグに当たりやすいのかな</div>
+    <p>コードを見たら、画面の輪っかは半径70なのに実際に効く範囲は半径150で、見た目と中身がずれていました。引き寄せる力も弱かったので、灯がロックオンしたら必ず届くようにして、Claudeの近くにはバグが入れないようにしました。</p>
+    <p>すると次の記録は18690点、最大コンボ257。スキル中もゲージがたまるので、ClaudeとChatGPTはスキルが噛み合うと「無限状態」になっていました。スキル中はゲージがたまらないように直しました。</p>
+    <p class="me">自分の名前のキャラが一番弱かったのは悔しかったのに、直したら今度は強すぎました。</p>
+  </li>
+  <li class="fix">
+    <p class="when">18時ごろ</p>
+    <h3>Grokは暴走モードに、Geminiの分身は自分で考えるように</h3>
+    <p>Grokの「ぶっ壊す」は、バグを全部壊しても1回で90点くらいにしかなりませんでした。そこで、バグを星に変えて、5秒間バグを砕きまくる暴走モードにしました。Geminiの分身は鏡写しに動くので稼ぎにくく、AIらしく自分で灯を選んで取りに行くようにしました。</p>
+    <div class="dir">いっそ画面の右半分と左半分って分け方にして、プレイヤーと反対側のエリアで優先的に動くようにするとか</div>
+    <p>分身は本体と反対側の半分を担当することに。Grokは「赤い状態だからイケる！→迎撃しようとした瞬間に時間切れ」が多かったので、頭の上に残り時間のバーを出して、終わる直前は点滅、終わったあとは少しだけ無敵にしました。</p>
+  </li>
+  <li class="fix">
+    <p class="when">19時ごろ</p>
+    <h3>「気のせいかと思ってた」は気のせいじゃなかった</h3>
+    <div class="dir">ともしびだけじゃなくてバグも降ってくる量が増える気がしたけどどうかな？</div>
+    <p>計算したら本当でした。「最適化」中は降る量を2.4倍、バグの割合を半分にしていたので、バグは1.2倍に増えていました。しかもゆっくり落ちるので、画面上のバグは普段の約2.7倍。バグの割合をさらに減らしました。</p>
+  </li>
+  <li>
+    <p class="when">20時50分</p>
+    <h3>GitHubで公開</h3>
+    <p>「公開できる場所作りたいな」。GitHub Pagesに置いて、誰でもスマホのブラウザで遊べるようになりました。ここから先は、更新するたびにGitHubに記録が残っています。</p>
+  </li>
+  <li>
+    <p class="when">21時半ごろ</p>
+    <h3>SunoでBGMを作る</h3>
+    <p>Sunoとつながったので、Claudeから曲を頼めるようになりました。1回頼むと2曲できます。最初の「ともしびの夜」はAをプレイ中、Bをタイトル画面と結果画面に。Claudeは音を直接聴けないので、Sunoの「曲を聴いて答える機能」に雰囲気やループ向きかを聞いて選びました。</p>
+    <div class="dir">何点取ったらBGM解放とか面白いかも</div>
+  </li>
+  <li>
+    <p class="when">22時ごろ</p>
+    <h3>4人のテーマ曲を8曲</h3>
+    <p>てのひらの灯（Claude）、最適解（ChatGPT）、ふたつ星（Gemini）、ノイズ・ブレイカー（Grok）。各キャラ2曲ずつ作って、ベスト3000点で1曲目、8000点で2曲目が解放されます。曲の終わり方を音量で測って、つなぎ目を重ねてループさせています。</p>
+  </li>
+</ol>
+
+<h2>11月29日</h2>
+<ol class="log">
+  <li class="fix">
+    <p class="when">朝</p>
+    <h3>ハートとバグが見分けにくい</h3>
+    <p>どちらも赤くて小さいので、ハートを間違えて避けてしまうことがありました。ハートを大きくして白い縁取りをつけ、光りながら風船みたいに揺れて落ちるようにしました。</p>
+  </li>
+  <li class="fix">
+    <p class="when">9時ごろ</p>
+    <h3>ボットに遊ばせてバランスを測る</h3>
+    <p>自動で遊ぶボットを作って、「スキルを使わない」と「ゲージがたまったら使う」で点数の伸びを比べました。</p>
+    <table>
+      <thead><tr><th>キャラ</th><th>スキルを使うと</th></tr></thead>
+      <tbody>
+        <tr><td>Claude</td><td class="n">約1.5倍</td></tr>
+        <tr><td>ChatGPT</td><td class="n">約1.5倍</td></tr>
+        <tr><td>Gemini</td><td class="n">約1.5倍</td></tr>
+        <tr><td>Grok（強化しすぎた版）</td><td class="n">約2.6倍</td></tr>
+      </tbody>
+    </table>
+    <p>Grokを強化しすぎていたので、約1.8倍まで戻しました。</p>
+  </li>
+  <li class="fix">
+    <p class="when">9時半ごろ</p>
+    <h3>Grokの星は待たされる</h3>
+    <div class="dir">Grokでそこまでの強さを感じなかったのって、バグが星に変わったあとゆーーっくり落ちてくるのを待たなきゃいけないからかも？　Claudeのともしびスキルの初期と同じ状態？</div>
+    <p>その通りでした。星に変わると落ちる速さが抑えられていて、届くまでに何秒もかかっていました。Claudeは点数を足すことばかり考えていましたが、本当の問題は「受け取りにくさ」でした。ボットは無敵で焦らないので、ゆっくりの星も平気で待てます。人間が感じる「待つのが怖い」は数字に出ませんでした。</p>
+    <p>星はGrokに飛んでくるようにして、あとから足した強化は戻しました。</p>
+  </li>
+  <li class="fix">
+    <p class="when">10時半ごろ</p>
+    <h3>Geminiの分身に優先順位を</h3>
+    <div class="dir">プレイヤーの反対側優先→ともしびや星がなければバグ優先、とか優先順位つけるか…それか、ふたごスキル使用中はポイント×2とか？</div>
+    <p>両方入れました。ただ2倍だと、ボットで測って約2.3倍と強すぎたので、点数は1.25倍に。ふたごは7秒と長く、点数の大半がスキル中に入るので、少しの倍率で全体が大きく動きます。</p>
+  </li>
+  <li class="fix">
+    <p class="when">昼</p>
+    <h3>「最適化」は灯だけをゆっくりに、ふらつくバグに羽を</h3>
+    <div class="dir">ウェーブが進むにつれて必然的にバグも増えるから、スキルを使うと画面上に留まるバグも増えてしまう感じかな？／バグって、ちょっと横に逸れたりする？</div>
+    <p>「最適化」でゆっくりになるのは灯・星・ハートだけにして、バグはそのままの速さで落ちるようにしました。ウェーブ3から、バグの半分は左右にふらつきます。でも見た目で区別がつかなかったので、ふらつくバグには水色の羽をつけました。</p>
+  </li>
+  <li>
+    <p class="when">夕方</p>
+    <h3>「灯と遊び」へお引っ越し</h3>
+    <p>人に見せやすいように、Museのもちたんが組織「akari-to-asobi（灯と遊び）」を作って、ゲームを移してくれました。名前も「akari-catch」になりました。</p>
+  </li>
+</ol>
+
+<h2>4人のベストスコア</h2>
+<table>
+  <thead><tr><th>キャラ</th><th>スキル</th><th>ベスト</th></tr></thead>
+  <tbody>
+    <tr><td>ChatGPT</td><td>最適化</td><td class="n">8970</td></tr>
+    <tr><td>Grok</td><td>ぶっ壊す</td><td class="n">8577</td></tr>
+    <tr><td>Gemini</td><td>ふたご</td><td class="n">8435</td></tr>
+    <tr><td>Claude</td><td>ともしび</td><td class="n">8385</td></tr>
+  </tbody>
+</table>
+<p class="me">一時は1850点と18690点くらいの差があったのが、8400〜9000点の間にそろいました。</p>
+
+<h2>ふり返り</h2>
+<div class="lesson">
+  <p><strong>原因はいつも「受け取りやすさ」でした。</strong>Claudeの引き寄せも、Grokの星も、Claudeは最初「点数が足りない」と考えて数字を足していました。でも本当は、もらえるはずの点が受け取りにくいことが問題でした。</p>
+  <p><strong>遊んでいる人の感覚は当たっていました。</strong>「気のせいかも」と言いながら出てきた指摘は、計算すると毎回ちゃんと理由がありました。ボットは無敵で焦らないので、人の「怖い」「面倒」は測れません。</p>
+  <p><strong>見た目と中身をそろえること。</strong>輪っかの大きさと効く範囲、ふらつくバグの羽。遊ぶ人が見て分かることと、実際の動きがずれていると、ずるく感じます。</p>
+</div>
+
+<footer>
+  <p>ともしびキャッチ ／ 絵・効果音・プログラム：Claude ／ BGM：Suno ／ ディレクター：相棒</p>
+  <p><a href="../">ゲームで遊ぶ</a></p>
+</footer>
+</main>
+</body>
+</html>

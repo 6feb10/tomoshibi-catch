@@ -3,7 +3,7 @@
 夜空から降ってくる灯（ともしび）を集めて、町を明るくするスマホ向けミニゲーム。
 Claude・ChatGPT・Gemini・Grok を擬人化したドット絵キャラから1人選んで遊ぶ。
 
-**遊ぶ → https://akari-to-asobi.github.io/akari-catch/**
+**遊ぶ → https://akari-to-asobi.github.io/akari-catch/**　／　**開発日誌 → https://akari-to-asobi.github.io/akari-catch/diary/**
 
 絵・効果音・プログラムは、すべてClaudeがコードで作ったもの（画像生成は使っていない）。BGMはSunoで作曲。
 
@@ -21,6 +21,8 @@ Claude・ChatGPT・Gemini・Grok を擬人化したドット絵キャラから1�
 | Grok | ぶっ壊す | バグを星に変えて、5秒間バグを砕きまくる |
 
 ## ファイル
+
+- `diary/index.html` … 開発日誌。ゲームを更新したら、日付ごとの項目を足していく（ディレクター＝相棒の指摘と、何をなぜ変えたか）
 
 - `index.html` … 公開しているゲーム本体（`build.py` が作る）
 - `src/game.html` … ゲームのソース
